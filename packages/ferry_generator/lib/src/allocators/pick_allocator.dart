@@ -37,7 +37,11 @@ class PickAllocator implements Allocator {
       return '$alias.$symbol';
     }
 
-    _imports.update(url, (symbols) => symbols?..add(symbol),
+    _imports.update(
+        url,
+        (symbols) => symbols == null || symbols.contains(symbol)
+            ? symbols
+            : (symbols..add(symbol)),
         ifAbsent: () => [symbol]);
 
     return symbol;
