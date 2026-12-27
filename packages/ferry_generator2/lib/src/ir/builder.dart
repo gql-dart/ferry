@@ -27,6 +27,7 @@ DocumentIR buildDocumentIr({
     final selection = _buildSelectionSetIr(
       schema: schema,
       selectionSet: resolver.resolveFragment(fragment),
+      reuseFragments: config.dataClassConfig.reuseFragments,
     );
     final variables = _fragmentVariableList(
       schema: schema,
@@ -65,6 +66,7 @@ DocumentIR buildDocumentIr({
     final selection = _buildSelectionSetIr(
       schema: schema,
       selectionSet: resolver.resolveOperation(operation),
+      reuseFragments: config.dataClassConfig.reuseFragments,
     );
     final usedFragments = _collectUsedFragments(
       selection,
@@ -117,12 +119,14 @@ DocumentIR buildDocumentIr({
 SelectionSetIR _buildSelectionSetIr({
   required SchemaIndex schema,
   required ResolvedSelectionSet selectionSet,
+  required bool reuseFragments,
   FragmentName? reuseFragment,
 }) {
   final fields = <ResponseKey, FieldIR>{};
   for (final entry in selectionSet.fields.entries) {
     final selection = entry.value;
-    final namedTypeName = unwrapNamedTypeName(selection.typeNode) ?? "Object";
+    final typeNode = selection.effectiveTypeNode;
+    final namedTypeName = unwrapNamedTypeName(typeNode) ?? "Object";
     final namedType = NamedTypeInfo(
       name: TypeName(namedTypeName),
       kind: typeKindFor(schema, TypeName(namedTypeName)),
@@ -130,16 +134,18 @@ SelectionSetIR _buildSelectionSetIr({
     fields[ResponseKey(entry.key)] = FieldIR(
       responseKey: ResponseKey(selection.responseKey),
       fieldName: FieldName(selection.fieldName),
-      typeNode: selection.typeNode,
+      typeNode: typeNode,
       namedType: namedType,
       selectionSet: selection.selectionSet == null
           ? null
           : _buildSelectionSetIr(
               schema: schema,
               selectionSet: selection.selectionSet!,
-              reuseFragment: selection.fragmentSpreadOnlyName == null
-                  ? null
-                  : FragmentName(selection.fragmentSpreadOnlyName!),
+              reuseFragments: reuseFragments,
+              reuseFragment:
+                  reuseFragments && selection.fragmentSpreadOnlyName != null
+                      ? FragmentName(selection.fragmentSpreadOnlyName!)
+                      : null,
             ),
       isSynthetic: selection.isSynthetic,
     );
@@ -150,6 +156,7 @@ SelectionSetIR _buildSelectionSetIr({
     inlineFragments[TypeName(entry.key)] = _buildSelectionSetIr(
       schema: schema,
       selectionSet: entry.value,
+      reuseFragments: reuseFragments,
     );
   }
 

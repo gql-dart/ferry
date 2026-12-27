@@ -115,6 +115,19 @@ final class SelectionSetIR {
     required this.unconditionalFragmentSpreads,
     required this.reuseFragment,
   });
+
+  SelectionSetIR copyWith({
+    Map<ResponseKey, FieldIR>? fields,
+    Map<TypeName, SelectionSetIR>? inlineFragments,
+  }) =>
+      SelectionSetIR(
+        parentTypeName: parentTypeName,
+        fields: fields ?? this.fields,
+        inlineFragments: inlineFragments ?? this.inlineFragments,
+        fragmentSpreads: fragmentSpreads,
+        unconditionalFragmentSpreads: unconditionalFragmentSpreads,
+        reuseFragment: reuseFragment,
+      );
 }
 
 /// IR representation of a field selection.

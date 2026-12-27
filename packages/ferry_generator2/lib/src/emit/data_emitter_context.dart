@@ -27,6 +27,12 @@ class DataEmitterContext {
   final Set<String> generatedInterfaces = {};
   final Map<String, SelectionSetIR> fragmentInterfaceSelections = {};
   final Map<String, FragmentName> interfaceKeyToFragmentName = {};
+
+  /// The fragment interfaces each fragment interface directly implements.
+  final Map<String, List<String>> interfaceParents = {};
+
+  /// The generated data classes by the name of their base class.
+  final Map<String, DataClassNode> dataClassNodes = {};
   bool needsUtilsImport = false;
 
   DataEmitterContext({
@@ -64,6 +70,13 @@ class DataEmitterContext {
     );
     return fieldDefinition?.description?.value;
   }
+
+  /// [interfaceKey] and all fragment interfaces it implements.
+  Set<String> interfaceWithParents(String interfaceKey) => {
+        interfaceKey,
+        for (final parent in interfaceParents[interfaceKey] ?? const <String>[])
+          ...interfaceWithParents(parent),
+      };
 
   List<String> docsForType(TypeName typeName) =>
       docLines(typeDescription(typeName));

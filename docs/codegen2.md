@@ -133,9 +133,38 @@ Generator 2 emits **sealed base classes** for interface/union selections and con
 
 Optional `when`/`maybeWhen` extensions are available for ergonomic pattern matching (enable under `data_classes.when_extensions`).
 
+### Overlapping type conditions
+
+An object can match several type conditions. Its class has the fields of all of them:
+
+```graphql
+search {
+  ... on Character { id name }
+  ... on Human { homePlanet }
+}
+```
+
+`GSearchData_search__asHuman` has `id`, `name` and `homePlanet`. If two conditions overlap only partially, there is an extra class for each concrete type that matches both.
+
+If a type condition selects more of a field that is also selected outside of it, the subclass has a more specific type for that field:
+
+```graphql
+hero {
+  friends { name }
+  ... on Human { friends { id } }
+}
+```
+
+`GHeroData_hero.friends` has `name`. `GHeroData_hero__asHuman.friends` has `name` and `id`, and its class implements the one from the base selection.
+
+### Conditional fragments
+
+Fields from a fragment with `@include` or `@skip` are nullable, unless the same field is also selected unconditionally.
+
 ## Fragment reuse (and dedupe)
 
 - If a selection set is **only a fragment spread** (plus `__typename`), generator 2 reuses the fragment class instead of creating a nested duplicate.
+- The fragment has to apply to every possible type of the field. `hero { ...HumanOnly }` generates a sealed class with a `__asHuman` subclass, because a hero can also be a droid.
 - This ensures **the same fragment used in multiple operations maps to a single class**.
 - You can disable this with `data_classes.reuse_fragments: false`.
 

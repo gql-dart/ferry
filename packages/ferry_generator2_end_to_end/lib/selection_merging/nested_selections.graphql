@@ -1,0 +1,58 @@
+query RefinedNestedSelection {
+  hero {
+    id
+    friendsConnection {
+      totalCount
+    }
+    ... on Human {
+      friendsConnection {
+        pageInfo {
+          hasNextPage
+        }
+      }
+    }
+  }
+}
+
+query RefinedPolymorphicSelection {
+  hero {
+    friends {
+      name
+      ... on Droid {
+        primaryFunction
+      }
+    }
+    ... on Human {
+      friends {
+        id
+        ... on Human {
+          homePlanet
+        }
+      }
+    }
+  }
+}
+
+query RefinedFragmentSelection {
+  hero {
+    ...HeroWithConnection
+  }
+}
+
+fragment HeroWithConnection on Character {
+  id
+  friendsConnection {
+    ...ConnectionCount
+  }
+  ... on Human {
+    friendsConnection {
+      pageInfo {
+        hasNextPage
+      }
+    }
+  }
+}
+
+fragment ConnectionCount on FriendsConnection {
+  totalCount
+}

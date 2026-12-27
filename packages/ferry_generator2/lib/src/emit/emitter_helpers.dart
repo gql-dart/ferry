@@ -7,10 +7,19 @@ class EmitterField {
   final Reference typeRef;
   final bool isNullable;
 
+  /// Whether `copyWith` narrows the parameter type of an overridden method.
+  final bool isCovariant;
+
+  /// Whether `copyWith` needs an `IsSet` parameter to match an overridden
+  /// method, although the field cannot be set to null.
+  final bool hasIgnoredIsSet;
+
   const EmitterField({
     required this.name,
     required this.typeRef,
     required this.isNullable,
+    this.isCovariant = false,
+    this.hasIgnoredIsSet = false,
   });
 }
 
@@ -26,12 +35,13 @@ Method buildCopyWithMethod(String className, List<EmitterField> fields) {
         (b) => b
           ..name = field.name
           ..type = paramType
+          ..covariant = field.isCovariant
           ..named = true,
       ),
     );
 
-    if (field.isNullable) {
-      final isSetName = copyWithIsSetName(field.name);
+    final isSetName = copyWithIsSetName(field.name);
+    if (field.isNullable || field.hasIgnoredIsSet) {
       parameters.add(
         Parameter(
           (b) => b
@@ -41,6 +51,8 @@ Method buildCopyWithMethod(String className, List<EmitterField> fields) {
             ..defaultTo = const Code("false"),
         ),
       );
+    }
+    if (field.isNullable) {
       args[field.name] = conditionalExpression(
         refer(field.name).notEqualTo(literalNull).or(refer(isSetName)),
         refer(field.name),

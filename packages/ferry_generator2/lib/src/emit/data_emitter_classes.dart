@@ -7,6 +7,7 @@ import "data_emitter_json.dart";
 import "data_emitter_types.dart";
 import "emitter_helpers.dart";
 import "fragment_interface_refs.dart";
+import "selection_comparison.dart";
 import "../ir/model.dart";
 import "../ir/names.dart";
 import "../utils/naming.dart";
@@ -38,173 +39,480 @@ import "../utils/docs.dart";
   );
 }
 
+/// Builds the classes for [selectionSet].
+///
+/// [refines] are the names of data classes that the new classes have to be
+/// subtypes of. [family] contains the selection sets of all classes that are
+/// related that way, or is null if there are no others.
 List<Spec> buildSelectionSetClasses({
   required DataEmitterContext ctx,
   required String baseName,
   required SelectionSetIR selectionSet,
   required List<Reference> classImplements,
   required String? fragmentName,
+  List<String> refines = const [],
+  List<SelectionSetIR>? family,
 }) {
   final className = builtClassName(baseName);
   if (!ctx.generatedClasses.add(className)) {
     return [];
   }
 
-  final specs = <Spec>[];
-  final interfaceSpreads = selectionSet.unconditionalFragmentSpreads;
-
-  if (selectionSet.inlineFragments.isEmpty) {
-    final fieldsList = buildFieldSpecs(
-      ctx: ctx,
-      baseName: baseName,
-      selectionSet: selectionSet,
-    );
-    final implementsRefs = _interfaceRefs(
-      ctx: ctx,
-      fragmentSpreads: interfaceSpreads,
-      parentTypeName: selectionSet.parentTypeName,
-      baseImplements: classImplements,
-    );
-    specs.add(
-      _buildConcreteClass(
-        ctx: ctx,
-        className: className,
-        docs: ctx.docsForType(selectionSet.parentTypeName),
-        fields: fieldsList,
-        implementsRefs: implementsRefs,
-        extendsRef: null,
-        superFields: const [],
-        usesSuperToJson: false,
-        inferredTypename: _defaultTypenameForObjectType(
-          ctx,
-          selectionSet.parentTypeName,
-        ),
-      ),
-    );
-    specs
-        .addAll(_buildNestedClasses(ctx, baseName, fieldsList, implementsRefs));
-    return specs;
-  }
-
+  final targets = [for (final name in refines) ctx.dataClassNodes[name]!];
+  final selection = _alignTypeConditions(ctx, selectionSet, targets);
+  final nested = _NestedClasses(selection, family);
+  final parentType = selection.parentTypeName;
+  final baseImplements = fragmentInterfaceRefs(
+    ctx: ctx,
+    fragmentSpreads: selection.unconditionalFragmentSpreads,
+    parentTypeName: parentType,
+    fields: selection.fields,
+    baseImplements: classImplements,
+  );
+  final baseTargets = [
+    for (final target in targets) _commonTarget(ctx, target, selection),
+  ];
+  final baseInterfaceKeys = _interfaceKeys(ctx, baseImplements, baseTargets);
   final baseFields = buildFieldSpecs(
     ctx: ctx,
     baseName: baseName,
-    selectionSet: selectionSet,
+    selectionSet: selection,
+    parents: baseTargets,
+    interfaceKeys: baseInterfaceKeys,
+    canReuseFragment: nested.canReuseFragment,
   );
+  final baseImplementsWithTargets = [
+    ...baseImplements,
+    ..._classReferences(baseTargets),
+  ];
 
-  final baseImplements = _interfaceRefs(
-    ctx: ctx,
-    fragmentSpreads: interfaceSpreads,
-    parentTypeName: selectionSet.parentTypeName,
-    baseImplements: classImplements,
+  if (selection.inlineFragments.isEmpty) {
+    final shape = _shape(className, baseFields, baseInterfaceKeys, baseTargets);
+    ctx.dataClassNodes[className] =
+        DataClassNode(selection: selection, base: shape);
+    return [
+      _buildConcreteClass(
+        ctx: ctx,
+        className: className,
+        docs: ctx.docsForType(parentType),
+        fields: baseFields,
+        implementsRefs: baseImplementsWithTargets,
+        extendsRef: null,
+        superFields: const [],
+        usesSuperToJson: false,
+        inferredTypename: _defaultTypenameForObjectType(ctx, parentType),
+        refinedTypes: baseTargets,
+        hasSubclasses: family != null,
+      ),
+      ..._buildNestedClasses(ctx, baseName, baseFields, baseImplements, nested),
+    ];
+  }
+
+  final baseShape = DataClassShape(
+    className: className,
+    fields: {
+      for (final field in baseFields) ResponseKey(field.responseKey): field,
+    },
+    interfaceKeys: baseInterfaceKeys,
+    // The sealed class has no copyWith, but inherits those of its supertypes.
+    isSetProperties: {
+      for (final target in baseTargets) ...target.isSetProperties,
+    },
   );
-  specs.add(
-    _buildPolymorphicBaseClass(
-      ctx: ctx,
-      className: className,
-      docs: ctx.docsForType(selectionSet.parentTypeName),
-      baseFields: baseFields,
-      inlineTypeNames: selectionSet.inlineFragments.keys
-          .map((typeName) => typeName.value)
-          .toList(),
-      implementsRefs: baseImplements,
-    ),
-  );
+  final variants = <TypeName, DataClassShape>{};
+  final inlineTypeNames =
+      selection.inlineFragments.keys.map((typeName) => typeName.value).toList();
   final whenExtension = _buildWhenExtension(
     ctx: ctx,
     baseName: baseName,
-    inlineTypeNames: selectionSet.inlineFragments.keys
-        .map((typeName) => typeName.value)
-        .toList(),
+    parentTypeName: parentType,
+    inlineTypeNames: inlineTypeNames,
   );
-  if (whenExtension != null) {
-    specs.add(whenExtension);
-  }
-  specs.addAll(_buildNestedClasses(ctx, baseName, baseFields, baseImplements));
+  final specs = <Spec>[
+    _buildPolymorphicBaseClass(
+      ctx: ctx,
+      className: className,
+      docs: ctx.docsForType(parentType),
+      parentTypeName: parentType,
+      baseFields: baseFields,
+      inlineTypeNames: inlineTypeNames,
+      implementsRefs: baseImplementsWithTargets,
+    ),
+    if (whenExtension != null) whenExtension,
+    ..._buildNestedClasses(ctx, baseName, baseFields, baseImplements, nested),
+  ];
 
-  for (final entry in selectionSet.inlineFragments.entries) {
-    final typeName = entry.key.value;
-    final inlineBaseName = "${baseName}__as$typeName";
-    final inlineFields = buildFieldSpecs(
-      ctx: ctx,
-      baseName: inlineBaseName,
-      selectionSet: entry.value,
+  for (final MapEntry(key: typeName, value: inlineSelection)
+      in selection.inlineFragments.entries) {
+    final inlineBaseName = "${baseName}__as${typeName.value}";
+    final inlineClassName = builtClassName(inlineBaseName);
+    final variantTargets = _variantTargets(
+      targets,
+      baseTargets,
+      (target) => _targetFor(ctx, target, _typesOf(ctx, selection, typeName)),
     );
-    final baseKeys = baseFields.map((field) => field.responseKey).toSet();
-    final List<FieldSpec> mergedFields = [
-      ...baseFields,
-      ...inlineFields.where(
-        (field) => !baseKeys.contains(field.responseKey),
-      ),
-    ];
-    final inlineImplements = _interfaceRefs(
+    final inlineImplements = fragmentInterfaceRefs(
       ctx: ctx,
-      fragmentSpreads: entry.value.unconditionalFragmentSpreads,
-      parentTypeName: TypeName(typeName),
+      fragmentSpreads: inlineSelection.unconditionalFragmentSpreads,
+      parentTypeName: typeName,
+      fields: {...selection.fields, ...inlineSelection.fields},
       baseImplements: classImplements,
     );
     final fragmentInfo = fragmentName == null
         ? null
         : ctx.fragmentInfo[FragmentName(fragmentName)];
-    if (fragmentInfo != null &&
-        fragmentInfo.inlineTypes.contains(TypeName(typeName))) {
+    if (fragmentInfo != null && fragmentInfo.inlineTypes.contains(typeName)) {
       inlineImplements.add(
-        refer(builtClassName("${fragmentName}__as$typeName")),
+        refer(
+          builtClassName(
+            inlineInterfaceKey(FragmentName(fragmentName!), typeName),
+          ),
+        ),
       );
     }
+    final parents = [baseShape, ...variantTargets];
+    final interfaceKeys = _interfaceKeys(ctx, inlineImplements, parents);
+    final inlineFields = _inheritFields(
+      baseFields,
+      buildFieldSpecs(
+        ctx: ctx,
+        baseName: inlineBaseName,
+        selectionSet: inlineSelection,
+        parents: parents,
+        interfaceKeys: interfaceKeys,
+        canReuseFragment: nested.canReuseFragment,
+      ),
+    );
+    variants[typeName] =
+        _shape(inlineClassName, inlineFields, interfaceKeys, parents);
     specs.add(
       _buildConcreteClass(
         ctx: ctx,
-        className: builtClassName(inlineBaseName),
-        docs: ctx.docsForType(TypeName(typeName)),
-        fields: mergedFields,
-        implementsRefs: inlineImplements,
+        className: inlineClassName,
+        docs: ctx.docsForType(typeName),
+        fields: inlineFields,
+        implementsRefs: [
+          ...inlineImplements,
+          ..._classReferences(variantTargets),
+        ],
         extendsRef: refer(className),
         superFields: baseFields,
         usesSuperToJson: true,
-        inferredTypename: _defaultTypenameForObjectType(
-          ctx,
-          TypeName(typeName),
-        ),
+        inferredTypename: _defaultTypenameForObjectType(ctx, typeName),
+        refinedTypes: [...baseTargets, ...variantTargets],
+        hasSubclasses: family != null,
       ),
     );
     specs.addAll(
       _buildNestedClasses(
         ctx,
         inlineBaseName,
-        inlineFields
-            .where((field) => !baseKeys.contains(field.responseKey))
-            .toList(),
+        inlineFields.where((field) => !baseFields.contains(field)).toList(),
         inlineImplements,
+        nested,
       ),
     );
   }
 
+  final unknownName = builtClassName("${baseName}__unknown");
+  final unknownTargets = _variantTargets(
+    targets,
+    baseTargets,
+    (target) => _targetFor(ctx, target, _unmatchedTypes(ctx, selection)),
+  );
+  final unknownParents = [baseShape, ...unknownTargets];
   specs.add(
     _buildConcreteClass(
       ctx: ctx,
-      className: builtClassName("${baseName}__unknown"),
-      docs: ctx.docsForType(selectionSet.parentTypeName),
+      className: unknownName,
+      docs: ctx.docsForType(parentType),
       fields: baseFields,
-      implementsRefs: _interfaceRefs(
-        ctx: ctx,
-        fragmentSpreads: interfaceSpreads,
-        parentTypeName: selectionSet.parentTypeName,
-        baseImplements: classImplements,
-      ),
+      implementsRefs: [
+        ...baseImplements,
+        ..._classReferences(unknownTargets),
+      ],
       extendsRef: refer(className),
       superFields: baseFields,
       usesSuperToJson: true,
       inferredTypename: null,
+      refinedTypes: [...baseTargets, ...unknownTargets],
+      hasSubclasses: family != null,
     ),
   );
 
+  ctx.dataClassNodes[className] = DataClassNode(
+    selection: selection,
+    base: baseShape,
+    variants: variants,
+    unknown: _shape(unknownName, baseFields, baseInterfaceKeys, unknownParents),
+  );
   return specs;
+}
+
+/// Decides how the nested selections of one selection set relate to each other.
+class _NestedClasses {
+  final SelectionSetIR _selection;
+  final List<SelectionSetIR>? _family;
+
+  _NestedClasses(this._selection, this._family);
+
+  /// Whether classes for [key] can be subtypes of each other.
+  bool _isShared(ResponseKey key) =>
+      _family != null || _selection.fields.containsKey(key);
+
+  Iterable<SelectionSetIR> _nestedSelections(ResponseKey key) sync* {
+    for (final member in _family ?? [_selection]) {
+      for (final selection in [member, ...member.inlineFragments.values]) {
+        if (selection.fields[key]?.selectionSet case final nested?) {
+          yield nested;
+        }
+      }
+    }
+  }
+
+  /// The class of a fragment cannot be a supertype: it may be sealed and in a
+  /// different library.
+  bool canReuseFragment(FieldIR field) =>
+      !_isShared(field.responseKey) ||
+      _nestedSelections(field.responseKey).every(
+        (nested) => nested.reuseFragment == field.selectionSet!.reuseFragment,
+      );
+
+  List<SelectionSetIR>? familyFor(ResponseKey key) {
+    if (!_isShared(key)) return null;
+    final nested = _nestedSelections(key).toList();
+    return nested.every((other) => isSameSelection(nested.first, other))
+        ? null
+        : nested;
+  }
+}
+
+DataClassShape _shape(
+  String className,
+  List<FieldSpec> fields,
+  Set<String> interfaceKeys,
+  Iterable<DataClassShape> parents,
+) =>
+    DataClassShape(
+      className: className,
+      fields: {
+        for (final field in fields) ResponseKey(field.responseKey): field,
+      },
+      interfaceKeys: interfaceKeys,
+      isSetProperties: {
+        for (final field in fields)
+          if (isNullableField(field)) field.propertyName,
+        for (final parent in parents) ...parent.isSetProperties,
+      },
+    );
+
+Set<String> _interfaceKeys(
+  DataEmitterContext ctx,
+  List<Reference> implementsRefs,
+  Iterable<DataClassShape> parents,
+) =>
+    {
+      for (final reference in implementsRefs)
+        if (interfaceKeyOf(ctx, reference) case final key?)
+          ...ctx.interfaceWithParents(key),
+      for (final parent in parents) ...parent.interfaceKeys,
+    };
+
+List<Reference> _classReferences(Iterable<DataClassShape> classes) => [
+      for (final name in {for (final shape in classes) shape.className})
+        refer(name),
+    ];
+
+/// Combines [baseFields] with the fields of a subclass. A field of the base
+/// class is only declared again if the subclass gives it a different type.
+List<FieldSpec> _inheritFields(
+  List<FieldSpec> baseFields,
+  List<FieldSpec> ownFields,
+) {
+  final ownByKey = {for (final field in ownFields) field.responseKey: field};
+  return [
+    for (final field in baseFields)
+      if (ownByKey.remove(field.responseKey) case final own?
+          when own.typeRef != field.typeRef)
+        own
+      else
+        field,
+    ...ownByKey.values,
+  ];
+}
+
+Set<String> _possibleTypes(DataEmitterContext ctx, TypeName typeName) =>
+    ctx.schema.possibleTypesOf(typeName.value);
+
+TypeName? _conditionFor(
+  DataEmitterContext ctx,
+  SelectionSetIR selection,
+  String concreteType,
+) {
+  final condition = ctx.schema.dispatchCondition(
+    parentType: selection.parentTypeName.value,
+    conditions: selection.inlineFragments.keys.map((name) => name.value),
+    concreteType: concreteType,
+  );
+  return condition == null ? null : TypeName(condition);
+}
+
+/// The concrete types that the class for [typeCondition] is used for.
+Set<String> _typesOf(
+  DataEmitterContext ctx,
+  SelectionSetIR selection,
+  TypeName typeCondition,
+) {
+  final parentTypes = _possibleTypes(ctx, selection.parentTypeName);
+  return {
+    for (final type in _possibleTypes(ctx, typeCondition))
+      if ((parentTypes.isEmpty || parentTypes.contains(type)) &&
+          _conditionFor(ctx, selection, type) == typeCondition)
+        type,
+  };
+}
+
+/// The concrete types that no type condition of [selection] matches.
+Set<String> _unmatchedTypes(DataEmitterContext ctx, SelectionSetIR selection) =>
+    {
+      for (final type in _possibleTypes(ctx, selection.parentTypeName))
+        if (_conditionFor(ctx, selection, type) == null) type,
+    };
+
+/// The class of [target] that represents objects of [types].
+///
+/// [_alignTypeConditions] makes sure that there is only one.
+DataClassShape _targetFor(
+  DataEmitterContext ctx,
+  DataClassNode target,
+  Set<String> types,
+) {
+  if (target.variants.isEmpty) return target.base;
+  final condition =
+      types.isEmpty ? null : _conditionFor(ctx, target.selection, types.first);
+  return target.variants[condition] ?? target.unknown!;
+}
+
+/// The most specific class of [target] that all classes for [selection] can be
+/// subtypes of.
+DataClassShape _commonTarget(
+  DataEmitterContext ctx,
+  DataClassNode target,
+  SelectionSetIR selection,
+) {
+  if (target.variants.isEmpty) return target.base;
+  final types = _possibleTypes(ctx, selection.parentTypeName);
+  if (selection.inlineFragments.isEmpty) return _targetFor(ctx, target, types);
+  final conditions = ctx.schema.dispatchOrder(
+    parentType: target.selection.parentTypeName.value,
+    conditions: target.variants.keys.map((name) => name.value),
+  );
+  for (final condition in conditions) {
+    if (types.isNotEmpty &&
+        ctx.schema.possibleTypesOf(condition).containsAll(types)) {
+      return target.variants[TypeName(condition)]!;
+    }
+  }
+  return target.base;
+}
+
+/// The classes a subclass has to implement in addition to [baseTargets], which
+/// its sealed base class already implements.
+List<DataClassShape> _variantTargets(
+  List<DataClassNode> targets,
+  List<DataClassShape> baseTargets,
+  DataClassShape Function(DataClassNode target) targetFor,
+) {
+  final baseNames = {for (final target in baseTargets) target.className};
+  return [
+    for (final shape in targets.map(targetFor))
+      if (!baseNames.contains(shape.className)) shape,
+  ];
+}
+
+/// Splits type conditions of [selection] until every resulting class has a
+/// single counterpart in each of [targets].
+SelectionSetIR _alignTypeConditions(
+  DataEmitterContext ctx,
+  SelectionSetIR selection,
+  List<DataClassNode> targets,
+) {
+  bool isAligned(Set<String> types) => targets.every(
+        (target) =>
+            types
+                .map((type) => _targetFor(ctx, target, {type}).className)
+                .toSet()
+                .length <=
+            1,
+      );
+
+  final inlineFragments = <TypeName, SelectionSetIR>{};
+  void split(Set<String> types, SelectionSetIR? source) {
+    for (final type in types) {
+      inlineFragments[TypeName(type)] = SelectionSetIR(
+        parentTypeName: TypeName(type),
+        fields: source?.fields ?? const {},
+        inlineFragments: const {},
+        fragmentSpreads: source?.fragmentSpreads ?? const {},
+        unconditionalFragmentSpreads:
+            source?.unconditionalFragmentSpreads ?? const {},
+        reuseFragment: null,
+      );
+    }
+  }
+
+  for (final MapEntry(:key, :value) in selection.inlineFragments.entries) {
+    final types = _typesOf(ctx, selection, key);
+    if (isAligned(types)) {
+      inlineFragments[key] = value;
+    } else {
+      split(types, value);
+    }
+  }
+  final unmatched = _unmatchedTypes(ctx, selection);
+  if (!isAligned(unmatched)) split(unmatched, null);
+
+  return inlineFragments.length == selection.inlineFragments.length &&
+          inlineFragments.keys.every(selection.inlineFragments.containsKey)
+      ? selection
+      : selection.copyWith(inlineFragments: inlineFragments);
+}
+
+/// Builds the `case` clauses that select the class for a `__typename`.
+List<Code> _buildTypeSwitchCases({
+  required DataEmitterContext ctx,
+  required TypeName parentTypeName,
+  required List<String> inlineTypeNames,
+  required String Function(String typeName) returnStatement,
+}) {
+  final usedCaseTypeNames = <String>{};
+  final switchCases = <Code>[];
+  final orderedTypeNames = ctx.schema.dispatchOrder(
+    parentType: parentTypeName.value,
+    conditions: inlineTypeNames,
+  );
+  for (final typeName in orderedTypeNames) {
+    final typeDef = ctx.schema.lookupType(NameNode(value: typeName));
+    final concreteCaseTypes = typeDef is ObjectTypeDefinitionNode
+        ? <String>{typeName}
+        : (ctx.schema.possibleTypesMap()[typeName] ?? const <String>{});
+    final unusedCaseTypes =
+        concreteCaseTypes.difference(usedCaseTypeNames).toList()..sort();
+    if (unusedCaseTypes.isEmpty) continue;
+    usedCaseTypeNames.addAll(unusedCaseTypes);
+
+    for (final caseType in unusedCaseTypes) {
+      switchCases.add(Code("case '$caseType':"));
+    }
+    switchCases.add(Code(returnStatement(typeName)));
+  }
+  return switchCases;
 }
 
 Extension? _buildWhenExtension({
   required DataEmitterContext ctx,
   required String baseName,
+  required TypeName parentTypeName,
   required List<String> inlineTypeNames,
 }) {
   if (inlineTypeNames.isEmpty) return null;
@@ -230,44 +538,15 @@ Extension? _buildWhenExtension({
     paramNames[typeName] = uniqueParamName(typeName);
   }
 
-  final orderedInlineTypeNames = [
-    ...inlineTypeNames.where(
-      (typeName) =>
-          ctx.schema.lookupTypeAs<ObjectTypeDefinitionNode>(
-            NameNode(value: typeName),
-          ) !=
-          null,
-    ),
-    ...inlineTypeNames.where(
-      (typeName) =>
-          ctx.schema.lookupTypeAs<ObjectTypeDefinitionNode>(
-            NameNode(value: typeName),
-          ) ==
-          null,
-    ),
-  ];
-
   List<Code> buildSwitchCases(
-      String Function(String typeName) returnStatement) {
-    final usedCaseTypeNames = <String>{};
-    final switchCases = <Code>[];
-    for (final typeName in orderedInlineTypeNames) {
-      final typeDef = ctx.schema.lookupType(NameNode(value: typeName));
-      final concreteCaseTypes = typeDef is ObjectTypeDefinitionNode
-          ? <String>{typeName}
-          : (ctx.schema.possibleTypesMap()[typeName] ?? const <String>{});
-      final unusedCaseTypes =
-          concreteCaseTypes.difference(usedCaseTypeNames).toList()..sort();
-      if (unusedCaseTypes.isEmpty) continue;
-      usedCaseTypeNames.addAll(unusedCaseTypes);
-
-      for (final caseType in unusedCaseTypes) {
-        switchCases.add(Code("case '$caseType':"));
-      }
-      switchCases.add(Code(returnStatement(typeName)));
-    }
-    return switchCases;
-  }
+    String Function(String typeName) returnStatement,
+  ) =>
+      _buildTypeSwitchCases(
+        ctx: ctx,
+        parentTypeName: parentTypeName,
+        inlineTypeNames: inlineTypeNames,
+        returnStatement: returnStatement,
+      );
 
   final methods = <Method>[];
   if (ctx.config.whenExtensionConfig.generateWhenExtensionMethod) {
@@ -381,84 +660,47 @@ List<Spec> _buildNestedClasses(
   String baseName,
   List<FieldSpec> fieldsList,
   List<Reference> parentInterfaces,
+  _NestedClasses nested,
 ) {
+  final interfaceKeys = [
+    for (final reference in parentInterfaces)
+      if (interfaceKeyOf(ctx, reference) case final key?) key,
+  ];
   final specs = <Spec>[];
   for (final field in fieldsList) {
-    if (field.selectionSet == null ||
-        field.selectionSet?.reuseFragment != null) {
-      continue;
-    }
-    final nestedName = "${baseName}_${field.responseKey}";
-    final nestedInterfaces = _nestedInterfaceRefsForField(
-      ctx,
-      parentInterfaces,
-      field,
-    );
+    if (!field.needsClass) continue;
+    final responseKey = ResponseKey(field.responseKey);
+    final inheritedKeys = {
+      for (final name in field.refines)
+        ...ctx.dataClassNodes[name]!.base.interfaceKeys,
+    };
     specs.addAll(
       buildSelectionSetClasses(
         ctx: ctx,
-        baseName: nestedName,
+        baseName: "${baseName}_${field.responseKey}",
         selectionSet: field.selectionSet!,
-        classImplements: nestedInterfaces,
+        classImplements: [
+          for (final key in nestedInterfaceKeys(
+            ctx: ctx,
+            parentInterfaces: interfaceKeys,
+            field: responseKey,
+          ))
+            if (!inheritedKeys.contains(key)) interfaceReference(ctx, key),
+        ],
         fragmentName: null,
+        refines: field.refines,
+        family: nested.familyFor(responseKey),
       ),
     );
   }
   return specs;
 }
 
-List<Reference> _nestedInterfaceRefsForField(
-  DataEmitterContext ctx,
-  List<Reference> parentInterfaces,
-  FieldSpec field,
-) {
-  if (field.selectionSet == null) return const [];
-  final refs = <Reference>[];
-  for (final interfaceRef in parentInterfaces) {
-    final symbol = interfaceRef.symbol;
-    if (symbol == null || !symbol.startsWith("G")) continue;
-    final interfaceKey = symbol.substring(1);
-    final selectionSet = ctx.fragmentInterfaceSelections[interfaceKey];
-    if (selectionSet == null) continue;
-    final nestedField = selectionSet.fields[ResponseKey(field.responseKey)];
-    if (nestedField?.selectionSet == null) continue;
-    if (ctx.config.dataClassConfig.reuseFragments &&
-        nestedField!.selectionSet?.reuseFragment != null) {
-      continue;
-    }
-    final nestedKey = "${interfaceKey}_${field.responseKey}";
-    final fragmentName = ctx.interfaceKeyToFragmentName[nestedKey] ??
-        ctx.interfaceKeyToFragmentName[interfaceKey];
-    if (fragmentName == null) continue;
-    final url = ctx.fragmentSourceUrls[fragmentName];
-    refs.add(
-      Reference(
-        builtClassName(nestedKey),
-        url == null ? "#data" : "$url#data",
-      ),
-    );
-  }
-  return refs;
-}
-
-List<Reference> _interfaceRefs({
-  required DataEmitterContext ctx,
-  required Set<FragmentName> fragmentSpreads,
-  required TypeName parentTypeName,
-  required List<Reference> baseImplements,
-}) {
-  return fragmentInterfaceRefs(
-    ctx: ctx,
-    fragmentSpreads: fragmentSpreads,
-    parentTypeName: parentTypeName,
-    baseImplements: baseImplements,
-  );
-}
-
 Class _buildPolymorphicBaseClass({
   required DataEmitterContext ctx,
   required String className,
   required List<String> docs,
+  required TypeName parentTypeName,
   required List<FieldSpec> baseFields,
   required List<String> inlineTypeNames,
   required List<Reference> implementsRefs,
@@ -473,7 +715,7 @@ Class _buildPolymorphicBaseClass({
       ..fields.addAll(baseFields.map(_buildField))
       ..constructors.addAll([
         _buildConstructor(ctx, baseFields, null),
-        _buildFromJsonFactory(ctx, className, baseFields, inlineTypeNames),
+        _buildFromJsonFactory(ctx, className, parentTypeName, inlineTypeNames),
       ])
       ..methods.add(
         _buildToJsonMethod(ctx, baseFields, usesSuper: false),
@@ -491,6 +733,8 @@ Class _buildConcreteClass({
   required List<FieldSpec> superFields,
   required bool usesSuperToJson,
   required String? inferredTypename,
+  required List<DataClassShape> refinedTypes,
+  required bool hasSubclasses,
 }) {
   final toJsonFields = usesSuperToJson
       ? fields.where((field) => !superFields.contains(field)).toList()
@@ -504,11 +748,7 @@ Class _buildConcreteClass({
         className,
         fields
             .map(
-              (field) => EmitterField(
-                name: field.propertyName,
-                typeRef: field.typeRef,
-                isNullable: isNullableField(field),
-              ),
+              (field) => _copyWithField(field, refinedTypes),
             )
             .toList(),
       ),
@@ -525,7 +765,16 @@ Class _buildConcreteClass({
           ),
         )
         .toList();
-    methods.add(buildEqualsMethod(className, comparisons));
+    methods.add(
+      buildEqualsMethod(
+        className,
+        [
+          if (hasSubclasses || refinedTypes.isNotEmpty)
+            "runtimeType == other.runtimeType",
+          ...comparisons,
+        ],
+      ),
+    );
   }
   if (ctx.config.generateHashCode) {
     final entries = [
@@ -569,6 +818,31 @@ Class _buildConcreteClass({
         _buildConcreteFromJson(ctx, className, fields),
       ])
       ..methods.addAll(methods),
+  );
+}
+
+/// Describes a `copyWith` parameter of a class that implements [refinedTypes].
+///
+/// Their `copyWith` methods have to be overridden with a compatible signature.
+EmitterField _copyWithField(
+  FieldSpec field,
+  List<DataClassShape> refinedTypes,
+) {
+  final key = ResponseKey(field.responseKey);
+  final isNullable = isNullableField(field);
+  return EmitterField(
+    name: field.propertyName,
+    typeRef: field.typeRef,
+    isNullable: isNullable,
+    isCovariant: refinedTypes.any((type) {
+      final inherited = type.fields[key]?.typeRef;
+      return inherited != null &&
+          nullableTypeReference(inherited) !=
+              nullableTypeReference(field.typeRef);
+    }),
+    hasIgnoredIsSet: !isNullable &&
+        refinedTypes
+            .any((type) => type.isSetProperties.contains(field.propertyName)),
   );
 }
 
@@ -649,47 +923,16 @@ String? _defaultTypenameForObjectType(
 Constructor _buildFromJsonFactory(
   DataEmitterContext ctx,
   String className,
-  List<FieldSpec> baseFields,
+  TypeName parentTypeName,
   List<String> inlineTypeNames,
 ) {
-  final orderedInlineTypeNames = [
-    ...inlineTypeNames.where(
-      (typeName) =>
-          ctx.schema.lookupTypeAs<ObjectTypeDefinitionNode>(
-            NameNode(value: typeName),
-          ) !=
-          null,
-    ),
-    ...inlineTypeNames.where(
-      (typeName) =>
-          ctx.schema.lookupTypeAs<ObjectTypeDefinitionNode>(
-            NameNode(value: typeName),
-          ) ==
-          null,
-    ),
-  ];
-
-  final usedCaseTypeNames = <String>{};
-  final switchCases = <Code>[];
-  for (final typeName in orderedInlineTypeNames) {
-    final typeDef = ctx.schema.lookupType(NameNode(value: typeName));
-    final concreteCaseTypes = typeDef is ObjectTypeDefinitionNode
-        ? <String>{typeName}
-        : (ctx.schema.possibleTypesMap()[typeName] ?? const <String>{});
-    final unusedCaseTypes =
-        concreteCaseTypes.difference(usedCaseTypeNames).toList()..sort();
-    if (unusedCaseTypes.isEmpty) continue;
-    usedCaseTypeNames.addAll(unusedCaseTypes);
-
-    for (final caseType in unusedCaseTypes) {
-      switchCases.add(Code("case '$caseType':"));
-    }
-    switchCases.add(
-      Code(
+  final switchCases = _buildTypeSwitchCases(
+    ctx: ctx,
+    parentTypeName: parentTypeName,
+    inlineTypeNames: inlineTypeNames,
+    returnStatement: (typeName) =>
         "return ${builtClassName("${stripPrefix(className)}__as$typeName")}.fromJson(json);",
-      ),
-    );
-  }
+  );
   final body = [
     Code("switch(json['__typename'] as String) {"),
     ...switchCases,

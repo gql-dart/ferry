@@ -182,7 +182,7 @@ class GHeroConditionalTypeFragmentData_hero__asHuman
   GHeroConditionalTypeFragmentData_hero__asHuman({
     String G__typename = 'Human',
     required String id,
-    required this.name,
+    this.name,
   }) : super(G__typename: G__typename, id: id);
 
   factory GHeroConditionalTypeFragmentData_hero__asHuman.fromJson(
@@ -190,15 +190,16 @@ class GHeroConditionalTypeFragmentData_hero__asHuman
     return GHeroConditionalTypeFragmentData_hero__asHuman(
       G__typename: (json['__typename'] as String),
       id: (json['id'] as String),
-      name: (json['name'] as String),
+      name: json['name'] == null ? null : (json['name'] as String),
     );
   }
 
-  final String name;
+  final String? name;
 
   Map<String, dynamic> toJson() {
     final _$result = super.toJson();
-    _$result['name'] = this.name;
+    final _$nameValue = this.name;
+    _$result['name'] = _$nameValue == null ? null : _$nameValue;
     return _$result;
   }
 
@@ -206,11 +207,12 @@ class GHeroConditionalTypeFragmentData_hero__asHuman
     String? G__typename,
     String? id,
     String? name,
+    bool nameIsSet = false,
   }) {
     return GHeroConditionalTypeFragmentData_hero__asHuman(
       G__typename: G__typename ?? this.G__typename,
       id: id ?? this.id,
-      name: name ?? this.name,
+      name: name != null || nameIsSet ? name : this.name,
     );
   }
 
