@@ -123,6 +123,31 @@ void main() {
     expect(messages, contains('scalars.Date: unknown'));
   });
 
+  test('warns if a type needs a conversion from and to JSON', () {
+    List<String> warningsFor(Map<String, Object?> scalar) =>
+        BuilderConfig.parse({
+          'scalars': {'Date': scalar},
+        }).warnings;
+
+    expect(
+      warningsFor({'type': 'DateTime'}),
+      [contains('scalars.Date needs from_json and to_json')],
+    );
+    expect(
+      warningsFor({'type': 'DateTime', 'from_json': 'parse'}),
+      hasLength(1),
+    );
+    expect(
+      warningsFor({
+        'type': 'DateTime',
+        'from_json': 'parse',
+        'to_json': 'print',
+      }),
+      isEmpty,
+    );
+    expect(warningsFor({'type': 'String'}), isEmpty);
+  });
+
   test('throws with path for invalid bool config', () {
     expect(
       () => BuilderConfig({

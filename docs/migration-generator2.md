@@ -30,17 +30,12 @@ dev_dependencies:
 
 Add generator 2 and build_runner:
 
-```yaml
-dev_dependencies:
-  build_runner: ^2.0.0
-  ferry_generator2: ^0.1.0-dev.0
+```sh
+dart pub add ferry ferry_exec gql gql_exec
+dart pub add dev:build_runner dev:ferry_generator2
 
-dependencies:
-  ferry: ^<latest>
-  ferry_exec: ^<latest>
-  gql: ^<latest>
-  # Only if you enable vars.tristate_optionals
-  gql_tristate_value: ^1.0.0
+# Only if you enable vars.tristate_optionals
+dart pub add gql_tristate_value
 ```
 
 ## 2) build.yaml changes
@@ -105,6 +100,9 @@ targets:
           scalars:
             Date:
               type: DateTime
+              import: package:your_pkg/date.dart
+              from_json: dateFromJson
+              to_json: dateToJson
 ```
 
 Notes:
@@ -224,6 +222,13 @@ scalars:
     import: package:your_pkg/date.dart
     from_json: dateFromJson
     to_json: dateToJson
+```
+
+```dart
+// lib/date.dart
+DateTime dateFromJson(Object? json) => DateTime.parse(json! as String);
+
+String dateToJson(DateTime value) => value.toUtc().toIso8601String();
 ```
 
 ## 7) Optional variables (tristate)

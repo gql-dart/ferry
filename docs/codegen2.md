@@ -18,28 +18,20 @@ Generator 2 exists because the original generator optimized for `built_value`-ba
 - **Predictable fragment reuse** across operations
 - **Configurable `copyWith`, `==`, `hashCode`, `toString`**
 
-> Generator 2 is experimental. If you depend on `built_value` features, use the existing generator (`ferry_generator`) instead.
+> If you depend on `built_value` features, use the existing generator (`ferry_generator`) instead.
 
 ## Quick Start
 
 ### 1) Add dependencies
 
-In your app package, add these:
+In your app package, run:
 
-```yaml
-# pubspec.yaml
-
-dependencies:
-  ferry: ^<latest>
-  ferry_exec: ^<latest>
-  gql: ^<latest>
+```sh
+dart pub add ferry ferry_exec gql gql_exec
+dart pub add dev:build_runner dev:ferry_generator2
 
 # Only needed if you enable vars.tristate_optionals
-  gql_tristate_value: ^1.0.0
-
-# dev_dependencies
-  build_runner: ^2.0.0
-  ferry_generator2: ^0.1.0-dev.0
+dart pub add gql_tristate_value
 ```
 
 > `ferry_exec` provides `OperationRequest`, which the generated `Req` classes extend.
@@ -120,6 +112,7 @@ For each `.graphql` input, generator 2 can emit:
 
 **Notes**
 - If an operation has **no variables**, no `*.var.gql.dart` is emitted and the request type is `OperationRequest<Data, Null>`.
+- An operation and a fragment in the same file need different names, because both generate classes from their name.
 - `req` output **depends on** `ast` output (the request's `DocumentNode` references AST constants).
 
 ## Polymorphism (interfaces & unions)
@@ -198,6 +191,12 @@ Top-level options:
   - `hash_code` (default `false`)
   - `to_string` (default `false`)
 
+`copyWith` keeps the current value if a parameter is null. To set a nullable field to null, pass its `IsSet` parameter:
+
+```dart
+hero.copyWith(homePlanet: null, homePlanetIsSet: true);
+```
+
 ### `collections`
 Choose how list/map fields are represented:
 
@@ -213,6 +212,8 @@ collections:
 ### `vars`
 - `tristate_optionals` (default `false`)
   - When enabled, nullable inputs/vars are wrapped in `Value<T>` from `gql_tristate_value`.
+
+A non-null variable or input field with a default value (`$first: Int! = 10`) is an optional constructor parameter. It is left out of the request if it is null, so the server uses the default.
 
 ### `docs`
 - `enabled` (default `false`): emit doc comments from GraphQL schema descriptions.
@@ -235,6 +236,23 @@ scalars:
     to_json: customDateToJson
   Json:
     type: 'Map<String, dynamic>'
+```
+
+`from_json` and `to_json` are functions in the imported file. They are required for every type that JSON does not have, including `DateTime`:
+
+```yaml
+scalars:
+  DateTime:
+    type: DateTime
+    import: package:your_package/date_time.dart
+    from_json: dateTimeFromJson
+    to_json: dateTimeToJson
+```
+
+```dart
+DateTime dateTimeFromJson(Object? json) => DateTime.parse(json! as String);
+
+String dateTimeToJson(DateTime value) => value.toUtc().toIso8601String();
 ```
 
 ### `formatting`

@@ -41,14 +41,14 @@ subsists.
 
 ## Quick start
 
-1) Add dev dependencies:
+1) Add the dependencies:
 
-```yaml
-dev_dependencies:
-  build_runner: any
-  ferry_generator2:
-    path: ../ferry_generator2
+```sh
+dart pub add ferry_exec gql gql_exec
+dart pub add dev:build_runner dev:ferry_generator2
 ```
+
+With `vars.tristate_optionals`, also run `dart pub add gql_tristate_value`.
 
 2) Add a `build.yaml`:
 
@@ -129,6 +129,13 @@ Note: `req` depends on `ast`, `data`, and `vars`.
 - `when_extensions`: `when` / `maybe_when` extension generation.
 - `utils`: `copy_with`, `equals`, `hash_code`, `to_string`.
 
+`copyWith` keeps the current value if a parameter is null. To set a nullable
+field to null, pass its `IsSet` parameter:
+
+```dart
+hero.copyWith(homePlanet: null, homePlanetIsSet: true);
+```
+
 ### `collections`
 Choose how list/map fields are represented:
 
@@ -143,6 +150,10 @@ collections:
 
 ### `vars`
 - `tristate_optionals`: use `Value<T>` for nullable variables.
+
+A non-null variable or input field with a default value (`$first: Int! = 10`) is
+an optional constructor parameter. It is left out of the request if it is null,
+so the server uses the default.
 
 ### `docs`
 - `enabled`: emit doc comments from GraphQL schema descriptions (default `false`).
@@ -168,6 +179,9 @@ scalars:
     to_json: customDateToJson
 ```
 
+`from_json` and `to_json` are functions in the imported file. They are required
+for every type that JSON does not have, including `DateTime`.
+
 ### `formatting`
 - `enabled`: run `dart format` before writing.
 - `language_version`: passed to formatter (e.g. `3.6`).
@@ -180,6 +194,7 @@ scalars:
   schemas into separate Dart packages and use separate Ferry clients per schema
   (shared clients can conflict in cache normalization and produce unpredictable
   behavior).
+- An operation and a fragment in the same file need different names.
 - Request output **requires** AST + data + vars outputs.
 - No `built_value` or builder classes. Models are plain Dart.
 
@@ -226,5 +241,4 @@ There are **two layers**:
 
 ## Status
 
-Generator 2 is **experimental** and under active development. Expect API and
-output changes before the first stable release.
+The [changelog](CHANGELOG.md) lists all changes to the generated code.
