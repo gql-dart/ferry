@@ -1,3 +1,20 @@
+## 0.1.0
+
+> Note: This release has breaking changes.
+
+ - **BREAKING** **FIX**(generator2): fix selection merging, variables and name clashes (#687).
+
+Breaking changes since 0.1.0-dev.8:
+
+ - Fields of fragments with `@include` or `@skip` are nullable.
+ - Variables and input fields with a default value, like `first: Int! = 10`, are nullable in Dart and can be omitted.
+ - If a type condition selects more of a nested field, its class has a more specific type for that field.
+ - Fields named `num`, `override`, `dynamic`, `identical`, `Object` or `noSuchMethod` get the prefix `G`, for example `Gnum`. The same applies to enum values named `ArgumentError` or `noSuchMethod`.
+ - Fragment requests need `vars` if the fragment uses variables in directives.
+ - Queries with conflicting fields, or with definitions that lead to the same class name, fail to build.
+ - AST constants for type extensions are named after the type plus `Extension`.
+ - `code_builder` 4.5.0 and `gql` 1.0.0 are the minimum versions.
+
 ## 0.1.0-dev.8
 
  - **FIX**(generators): support analyzer 14 and build 5 (#681).

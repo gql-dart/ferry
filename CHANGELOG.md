@@ -3,6 +3,27 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## 2026-12-27
+
+### Changes
+
+---
+
+Packages with breaking changes:
+
+ - [`ferry_generator2` - `v0.1.0`](#ferry_generator2---v010)
+
+Packages with other changes:
+
+ - There are no other changes in this release.
+
+---
+
+#### `ferry_generator2` - `v0.1.0`
+
+ - **BREAKING** **FIX**(generator2): fix selection merging, variables and name clashes (#687).
+
+
 ## 2026-10-27
 
 ### Changes

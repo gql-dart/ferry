@@ -1,5 +1,5 @@
 name: ferry_generator2
-version: 0.1.0-dev.8
+version: 0.1.0
 homepage: https://ferry.gql-dart.dev
 description: >-
   Generates typed Dart classes for Ferry from GraphQL schemas, queries and
