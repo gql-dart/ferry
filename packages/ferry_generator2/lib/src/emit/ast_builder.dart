@@ -1,16 +1,15 @@
 import "package:code_builder/code_builder.dart";
 import "package:gql/ast.dart";
 
-import "../utils/naming.dart";
 import "../utils/string_literal.dart";
 import "../source/source.dart";
 
 Library buildAstLibrary(DocumentSource source) {
-  final definitions = source.document.definitions.map(
-    (def) => declareConst(identifier(definitionName(def)))
-        .assign(astFromNode(def))
-        .statement,
-  );
+  final symbols = definitionSymbols(source.document);
+  final definitions = [
+    for (final (index, definition) in source.document.definitions.indexed)
+      declareConst(symbols[index]).assign(astFromNode(definition)).statement,
+  ];
 
   final document = declareConst("document")
       .assign(

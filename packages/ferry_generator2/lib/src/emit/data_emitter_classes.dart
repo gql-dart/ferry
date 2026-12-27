@@ -54,9 +54,15 @@ List<Spec> buildSelectionSetClasses({
   List<SelectionSetIR>? family,
 }) {
   final className = builtClassName(baseName);
-  if (!ctx.generatedClasses.add(className)) {
+  final existing = ctx.generatedClasses[className];
+  if (existing != null) {
+    if (existing.parentTypeName != selectionSet.parentTypeName ||
+        !isSameSelection(existing, selectionSet)) {
+      throw duplicateNameError(className);
+    }
     return [];
   }
+  ctx.generatedClasses[className] = selectionSet;
 
   final targets = [for (final name in refines) ctx.dataClassNodes[name]!];
   final selection = _alignTypeConditions(ctx, selectionSet, targets);

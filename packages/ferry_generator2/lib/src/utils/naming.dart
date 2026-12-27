@@ -53,14 +53,42 @@ const _reserved = <String>[
   "serializer",
 ];
 
+/// Names that generated classes refer to, or inherit from [Object]. A field
+/// with one of these names would hide them.
+const _memberReserved = <String>[
+  "Object",
+  "dynamic",
+  "identical",
+  "noSuchMethod",
+  "num",
+  "override",
+];
+
 const _enumReserved = <String>[
-  "name",
+  "ArgumentError",
   "index",
+  "name",
+  "noSuchMethod",
 ];
 
 String builtClassName(String name) => "G$name";
 
-String identifier(String raw) => _escapePrivate(_escapeReserved(raw));
+/// Two definitions can lead to the same class name, for example an operation
+/// and a fragment `Info`, or the fields `a { b }` and `a_b`.
+StateError duplicateNameError(String className) => StateError(
+      "Several definitions generate the class $className. "
+      "Rename one of the operations or fragments, or use a field alias.",
+    );
+
+String identifier(String raw) => _escapePrivate(
+      _memberReserved.contains(raw) ? "G$raw" : _escapeReserved(raw),
+    );
+
+/// Like [identifier], for a field of an input or variables class.
+///
+/// With [useTriState] such classes refer to `Value`.
+String inputIdentifier(String raw, {required bool useTriState}) =>
+    useTriState && raw == "Value" ? "G$raw" : identifier(raw);
 
 String enumValueIdentifier(String raw) =>
     _escapePrivate(_escapeEnumReserved(_escapeReserved(raw)));

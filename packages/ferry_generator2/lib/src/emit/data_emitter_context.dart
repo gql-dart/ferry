@@ -23,7 +23,9 @@ class DataEmitterContext {
 
   final Set<String> extraImports = {};
   final Map<FragmentName, FragmentInfo> fragmentInfo = {};
-  final Set<String> generatedClasses = {};
+
+  /// The selection sets of the generated data classes by class name.
+  final Map<String, SelectionSetIR> generatedClasses = {};
   final Set<String> generatedInterfaces = {};
   final Map<String, SelectionSetIR> fragmentInterfaceSelections = {};
   final Map<String, FragmentName> interfaceKeyToFragmentName = {};
