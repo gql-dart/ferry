@@ -239,6 +239,9 @@ There are **two layers**:
    dart test
    ```
 
+The end-to-end package also has [tools](https://github.com/gql-dart/ferry/tree/master/packages/ferry_generator2_end_to_end/tool)
+that check the generator with random queries and measure its performance.
+
 ## Status
 
 The [changelog](CHANGELOG.md) lists all changes to the generated code.
