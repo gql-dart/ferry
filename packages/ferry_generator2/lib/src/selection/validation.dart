@@ -1,6 +1,7 @@
 import "package:gql/ast.dart";
 import "package:gql/language.dart";
 
+import "../schema/directives.dart";
 import "../schema/schema.dart";
 import "selection_resolver.dart";
 import "../schema/type_utils.dart";
@@ -13,7 +14,7 @@ class DocumentValidator {
   DocumentValidator({
     required this.schema,
     required this.documentIndex,
-  }) : directiveDefinitions = _buildDirectiveDefinitions(schema);
+  }) : directiveDefinitions = directiveDefinitionsOf(schema);
 
   void validate(DocumentNode document) {
     _validateDefinitionNames(document);
@@ -682,59 +683,6 @@ class DocumentValidator {
   }
 
   String _typeString(TypeNode node) => printNode(node);
-
-  static Map<String, DirectiveDefinitionNode> _buildDirectiveDefinitions(
-    SchemaIndex schema,
-  ) {
-    final definitions = <String, DirectiveDefinitionNode>{};
-
-    for (final definition in schema.document.definitions) {
-      if (definition is DirectiveDefinitionNode) {
-        definitions[definition.name.value] = definition;
-      }
-    }
-
-    for (final builtIn in _builtInDirectives) {
-      definitions.putIfAbsent(builtIn.name.value, () => builtIn);
-    }
-
-    return definitions;
-  }
-
-  static final List<DirectiveDefinitionNode> _builtInDirectives = [
-    DirectiveDefinitionNode(
-      name: NameNode(value: "skip"),
-      args: [
-        InputValueDefinitionNode(
-          name: NameNode(value: "if"),
-          type:
-              NamedTypeNode(name: NameNode(value: "Boolean"), isNonNull: true),
-        ),
-      ],
-      locations: const [
-        DirectiveLocation.field,
-        DirectiveLocation.fragmentSpread,
-        DirectiveLocation.inlineFragment,
-      ],
-      repeatable: false,
-    ),
-    DirectiveDefinitionNode(
-      name: NameNode(value: "include"),
-      args: [
-        InputValueDefinitionNode(
-          name: NameNode(value: "if"),
-          type:
-              NamedTypeNode(name: NameNode(value: "Boolean"), isNonNull: true),
-        ),
-      ],
-      locations: const [
-        DirectiveLocation.field,
-        DirectiveLocation.fragmentSpread,
-        DirectiveLocation.inlineFragment,
-      ],
-      repeatable: false,
-    ),
-  ];
 }
 
 class ValidationContext {

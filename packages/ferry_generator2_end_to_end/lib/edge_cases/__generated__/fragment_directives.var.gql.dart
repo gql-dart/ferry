@@ -59,3 +59,41 @@ class GHeroFragmentDirectivesVars {
     return 'GHeroFragmentDirectivesVars(includeFrag: $includeFrag, skipName: $skipName)';
   }
 }
+
+class GHeroNameVars {
+  const GHeroNameVars({required this.skipName});
+
+  factory GHeroNameVars.fromJson(Map<String, dynamic> json) {
+    return GHeroNameVars(skipName: (json['skipName'] as bool));
+  }
+
+  final bool skipName;
+
+  Map<String, dynamic> toJson() {
+    final _$result = <String, dynamic>{};
+    final _$skipNameValue = this.skipName;
+    _$result['skipName'] = _$skipNameValue;
+    return _$result;
+  }
+
+  GHeroNameVars copyWith({bool? skipName}) {
+    return GHeroNameVars(skipName: skipName ?? this.skipName);
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is GHeroNameVars &&
+            _gqlUtils.deepEquals(toJson(), other.toJson()));
+  }
+
+  @override
+  int get hashCode {
+    return Object.hash(runtimeType, _gqlUtils.deepHash(toJson()));
+  }
+
+  @override
+  String toString() {
+    return 'GHeroNameVars(skipName: $skipName)';
+  }
+}

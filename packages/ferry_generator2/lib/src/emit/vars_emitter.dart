@@ -7,6 +7,7 @@ import "../ir/model.dart";
 import "../ir/names.dart";
 import "../ir/types.dart";
 import "../schema/schema.dart";
+import "../schema/type_utils.dart";
 import "../utils/docs.dart";
 import "collection_helpers.dart";
 import "../utils/naming.dart";
@@ -301,7 +302,10 @@ class VarsEmitter {
 
   InputFieldSpec _fieldSpecFromVariable(VariableIR variable) {
     final responseKey = variable.name.value;
-    final propertyName = identifier(variable.name.value);
+    final propertyName = inputIdentifier(
+      variable.name.value,
+      useTriState: _useTriState,
+    );
     final namedTypeName = variable.namedType.name.value;
     final namedTypeKind = variable.namedType.kind;
 
@@ -318,8 +322,10 @@ class VarsEmitter {
       namedTypeRef = refer("Object");
     }
 
-    final typeNode = variable.typeNode;
-    final isTriState = _useTriState && !typeNode.isNonNull;
+    final isTriState = _useTriState && !variable.typeNode.isNonNull;
+    final typeNode = variable.hasDefaultValue
+        ? makeTypeNodeNullable(variable.typeNode)
+        : variable.typeNode;
     if (isTriState) {
       _usesTriStateValue = true;
     }

@@ -184,14 +184,16 @@ class GHeroFragmentDirectivesReq
   }
 }
 
-class GHeroNameReq implements _i1.FragmentRequest<_i2.GHeroNameData, Null> {
+class GHeroNameReq
+    implements _i1.FragmentRequest<_i2.GHeroNameData, _i3.GHeroNameVars> {
   GHeroNameReq({
+    required this.vars,
     _i5.DocumentNode? document,
     this.fragmentName = 'HeroName',
     this.idFields = const <String, dynamic>{},
   }) : document = document ?? _document;
 
-  final Null vars = null;
+  final _i3.GHeroNameVars vars;
 
   final _i5.DocumentNode document;
 
@@ -205,17 +207,19 @@ class GHeroNameReq implements _i1.FragmentRequest<_i2.GHeroNameData, Null> {
   _i2.GHeroNameData? parseData(Map<String, dynamic> json) =>
       _i2.GHeroNameData.fromJson(json);
 
-  Map<String, dynamic> varsToJson() => const <String, dynamic>{};
+  Map<String, dynamic> varsToJson() => vars.toJson();
 
   Map<String, dynamic> dataToJson(_i2.GHeroNameData data) => data.toJson();
 
   GHeroNameReq copyWith({
+    _i3.GHeroNameVars? vars,
     _i5.DocumentNode? document,
     String? fragmentName,
     bool fragmentNameIsSet = false,
     Map<String, dynamic>? idFields,
   }) {
     return GHeroNameReq(
+      vars: vars ?? this.vars,
       document: document ?? this.document,
       fragmentName: fragmentName != null || fragmentNameIsSet
           ? fragmentName

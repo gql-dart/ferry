@@ -2,6 +2,7 @@ import "package:gql/ast.dart";
 import "package:gql/language.dart";
 
 import "../schema/schema.dart";
+import "add_typenames.dart";
 import "resolved_selection.dart";
 import "selection_merger.dart";
 
@@ -231,11 +232,7 @@ class SelectionResolver {
         spread = selection;
         continue;
       }
-      if (selection is FieldNode &&
-          selection.name.value == "__typename" &&
-          selection.selectionSet == null) {
-        continue;
-      }
+      if (isPlainTypename(selection)) continue;
       return null;
     }
     if (spread == null || _conditionFor(spread.directives) != null) {

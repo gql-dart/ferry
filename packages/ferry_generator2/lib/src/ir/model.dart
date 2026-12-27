@@ -171,9 +171,13 @@ final class VariableIR {
   /// Named type info for the variable's base type.
   final NamedTypeInfo namedType;
 
+  /// Whether the variable can be omitted because it has a default value.
+  final bool hasDefaultValue;
+
   const VariableIR({
     required this.name,
     required this.typeNode,
     required this.namedType,
+    this.hasDefaultValue = false,
   });
 }

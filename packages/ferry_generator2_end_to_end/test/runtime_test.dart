@@ -7,6 +7,10 @@ import 'package:ferry_generator2_end_to_end/directives/__generated__/create_revi
 import 'package:ferry_generator2_end_to_end/directives/__generated__/human_with_directives.data.gql.dart';
 import 'package:ferry_generator2_end_to_end/directives/__generated__/human_with_directives.req.gql.dart';
 import 'package:ferry_generator2_end_to_end/directives/__generated__/human_with_directives.var.gql.dart';
+import 'package:ferry_generator2_end_to_end/edge_cases/__generated__/aliased_typename.data.gql.dart';
+import 'package:ferry_generator2_end_to_end/edge_cases/__generated__/aliased_typename.req.gql.dart';
+import 'package:ferry_generator2_end_to_end/edge_cases/__generated__/aliased_typename.var.gql.dart';
+import 'package:ferry_generator2_end_to_end/fragments/__generated__/directive_variables.var.gql.dart';
 import 'package:ferry_generator2_end_to_end/edge_cases/__generated__/conditional_type_fragment.data.gql.dart'
     as conditional;
 import 'package:ferry_generator2_end_to_end/edge_cases/__generated__/deep_fragments.data.gql.dart';
@@ -51,6 +55,7 @@ import 'package:ferry_generator2_end_to_end/graphql/__generated__/schema.schema.
     as _schema;
 import 'package:gql/ast.dart' as _i1;
 import 'package:gql_tristate_value/gql_tristate_value.dart';
+import 'package:gql/language.dart';
 import 'package:test/test.dart';
 
 void main() {
@@ -635,6 +640,51 @@ void main() {
           'episode': 'JEDI',
           'stars': [5, 4]
         }));
+  });
+
+  test('non-null variables with a default can be omitted', () {
+    final vars = GReviewsWithDefaultsVars();
+    expect(vars.episode, isNull);
+    expect(vars.toJson(), isEmpty);
+    expect(GReviewsWithDefaultsVars.fromJson(const {}), vars);
+    expect(
+      vars.copyWith(episode: _schema.GEpisode.EMPIRE).toJson(),
+      {'episode': 'EMPIRE'},
+    );
+  });
+
+  test('fragment vars contain variables that only directives use', () {
+    const vars = GHeroWithDirectivesVars(withName: true, skipFriends: false);
+    expect(vars.toJson(), {'withName': true, 'skipFriends': false});
+  });
+
+  test('an aliased or conditional __typename does not replace the real one',
+      () {
+    const json = {
+      '__typename': 'Query',
+      'hero': {
+        '__typename': 'Human',
+        'type': 'Human',
+        'id': '1000',
+        'homePlanet': 'Tatooine',
+      },
+      'human': {'__typename': 'Human', 'id': '1000'},
+    };
+    final data = GAliasedTypenameData.fromJson(json);
+    expect(data.hero, isA<GAliasedTypenameData_hero__asHuman>());
+    expect(data.hero!.type, 'Human');
+    expect(data.toJson(), json);
+
+    final document = printNode(
+      GAliasedTypenameReq(vars: const GAliasedTypenameVars(withType: false))
+          .operation
+          .document,
+    );
+    // The root and both fields, plus the conditional one.
+    expect(
+      RegExp(r'^ *__typename', multiLine: true).allMatches(document),
+      hasLength(5),
+    );
   });
 
   test('date scalar output uses custom converter', () {
