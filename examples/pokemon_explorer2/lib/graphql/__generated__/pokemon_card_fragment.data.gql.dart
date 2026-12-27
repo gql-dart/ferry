@@ -35,7 +35,7 @@ class GPokemonCardData implements GPokemonCard {
     this.weight,
     required this.pokemonsprites,
     required this.pokemontypes,
-    required this.G__typename,
+    this.G__typename = 'pokemon',
   });
 
   factory GPokemonCardData.fromJson(Map<String, dynamic> json) {
@@ -90,7 +90,7 @@ class GPokemonCardData implements GPokemonCard {
 class GPokemonCardData_pokemonsprites implements GPokemonCard_pokemonsprites {
   const GPokemonCardData_pokemonsprites({
     required this.sprites,
-    required this.G__typename,
+    this.G__typename = 'pokemonsprites',
   });
 
   factory GPokemonCardData_pokemonsprites.fromJson(Map<String, dynamic> json) {
@@ -116,7 +116,7 @@ class GPokemonCardData_pokemontypes implements GPokemonCard_pokemontypes {
   const GPokemonCardData_pokemontypes({
     required this.slot,
     this.type,
-    required this.G__typename,
+    this.G__typename = 'pokemontype',
   });
 
   factory GPokemonCardData_pokemontypes.fromJson(Map<String, dynamic> json) {
@@ -150,7 +150,7 @@ class GPokemonCardData_pokemontypes_type
     implements GPokemonCard_pokemontypes_type {
   const GPokemonCardData_pokemontypes_type({
     required this.name,
-    required this.G__typename,
+    this.G__typename = 'type',
   });
 
   factory GPokemonCardData_pokemontypes_type.fromJson(

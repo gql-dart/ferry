@@ -2,13 +2,14 @@
 // ignore_for_file: type=lint
 
 // ignore_for_file: no_leading_underscores_for_library_prefixes
+
 import 'package:pokemon_explorer2/graphql/__generated__/pokemon_card_fragment.data.gql.dart'
     as _i1;
 
 class GAllPokemonData {
   const GAllPokemonData({
     required this.pokemon,
-    required this.G__typename,
+    this.G__typename = 'query_root',
   });
 
   factory GAllPokemonData.fromJson(Map<String, dynamic> json) {
