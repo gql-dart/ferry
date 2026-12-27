@@ -2,6 +2,7 @@ import "package:code_builder/code_builder.dart";
 import "package:gql/ast.dart";
 
 import "../utils/naming.dart";
+import "../utils/string_literal.dart";
 import "../source/source.dart";
 
 Library buildAstLibrary(DocumentSource source) {
@@ -451,7 +452,7 @@ class _AstPrintVisitor extends Visitor<Expression> {
   Expression visitStringValueNode(StringValueNode node) => _node(
         "StringValueNode",
         {
-          "value": literalString(node.value),
+          "value": escapedStringLiteral(node.value),
           "isBlock": literalBool(node.isBlock),
         },
       );

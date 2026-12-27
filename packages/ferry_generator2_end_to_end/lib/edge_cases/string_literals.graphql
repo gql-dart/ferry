@@ -1,0 +1,14 @@
+query StringLiterals {
+  dollar: search(text: "costs $5 or ${price}") {
+    __typename
+  }
+  escapes: search(text: "it's a \"quoted\" back\\slash\n\ttab") {
+    __typename
+  }
+  block: search(text: """
+    first $line
+    'second' \ line
+  """) {
+    __typename
+  }
+}
