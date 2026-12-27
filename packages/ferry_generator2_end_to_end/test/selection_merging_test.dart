@@ -159,6 +159,17 @@ void main() {
       expect(refined == base, isFalse);
     });
 
+    test('are converted to JSON only once', () {
+      final counting = _CountingConnection();
+      final hero = GRefinedNestedSelectionData_hero__asHuman(
+        id: '1000',
+        friendsConnection: counting,
+      );
+
+      expect(hero.toJson()['friendsConnection'], connection);
+      expect(counting.conversions, 1);
+    });
+
     test('extend a polymorphic base selection', () {
       const json = {
         '__typename': 'Query',
@@ -306,3 +317,23 @@ String _describe(GRefinedPolymorphicSelectionData_hero_friends friend) =>
         '${friend.name}: ${friend.primaryFunction}',
       GRefinedPolymorphicSelectionData_hero_friends__unknown() => friend.name,
     };
+
+class _CountingConnection
+    extends GRefinedNestedSelectionData_hero__asHuman_friendsConnection {
+  int conversions = 0;
+
+  _CountingConnection()
+      : super(
+          totalCount: 3,
+          pageInfo:
+              const GRefinedNestedSelectionData_hero__asHuman_friendsConnection_pageInfo(
+            hasNextPage: true,
+          ),
+        );
+
+  @override
+  Map<String, dynamic> toJson() {
+    conversions++;
+    return super.toJson();
+  }
+}

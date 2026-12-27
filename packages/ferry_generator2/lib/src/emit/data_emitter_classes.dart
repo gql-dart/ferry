@@ -742,8 +742,10 @@ Class _buildConcreteClass({
   required List<DataClassShape> refinedTypes,
   required bool hasSubclasses,
 }) {
+  // The super method also converts fields that are redeclared here.
+  final superKeys = {for (final field in superFields) field.responseKey};
   final toJsonFields = usesSuperToJson
-      ? fields.where((field) => !superFields.contains(field)).toList()
+      ? fields.where((field) => !superKeys.contains(field.responseKey)).toList()
       : fields;
   final methods = <Method>[
     _buildToJsonMethod(ctx, toJsonFields, usesSuper: usesSuperToJson),
