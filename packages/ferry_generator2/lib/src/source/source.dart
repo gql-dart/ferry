@@ -1,3 +1,4 @@
+import "package:build/build.dart";
 import "package:gql/ast.dart";
 
 import "../utils/naming.dart";
@@ -12,6 +13,8 @@ class DocumentSource {
     required this.document,
     this.imports = const {},
   });
+
+  AssetId get assetId => AssetId.resolve(Uri.parse(url));
 
   Iterable<DocumentSource> uniqueSources() sync* {
     yield* _walkUnique(<String>{});
