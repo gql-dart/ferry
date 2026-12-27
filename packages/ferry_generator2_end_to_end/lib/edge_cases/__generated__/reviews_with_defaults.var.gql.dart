@@ -11,13 +11,15 @@ import 'package:gql_tristate_value/gql_tristate_value.dart';
 
 class GReviewsWithDefaultsVars {
   const GReviewsWithDefaultsVars({
-    required this.episode,
+    this.episode,
     this.stars = const Value.absent(),
   });
 
   factory GReviewsWithDefaultsVars.fromJson(Map<String, dynamic> json) {
     return GReviewsWithDefaultsVars(
-      episode: _i1.GEpisode.fromJson((json['episode'] as String)),
+      episode: json['episode'] == null
+          ? null
+          : _i1.GEpisode.fromJson((json['episode'] as String)),
       stars: json.containsKey('stars')
           ? Value.present(json['stars'] == null
               ? null
@@ -28,14 +30,16 @@ class GReviewsWithDefaultsVars {
   }
 
   /// The episodes in the Star Wars trilogy.
-  final _i1.GEpisode episode;
+  final _i1.GEpisode? episode;
 
   final Value<List<int>> stars;
 
   Map<String, dynamic> toJson() {
     final _$result = <String, dynamic>{};
     final _$episodeValue = this.episode;
-    _$result['episode'] = _$episodeValue.toJson();
+    if (_$episodeValue != null) {
+      _$result['episode'] = _$episodeValue.toJson();
+    }
     final _$starsValue = this.stars;
     if (_$starsValue.isPresent) {
       final _$starsRequired = _$starsValue.requireValue;
@@ -48,10 +52,11 @@ class GReviewsWithDefaultsVars {
 
   GReviewsWithDefaultsVars copyWith({
     _i1.GEpisode? episode,
+    bool episodeIsSet = false,
     Value<List<int>>? stars,
   }) {
     return GReviewsWithDefaultsVars(
-      episode: episode ?? this.episode,
+      episode: episode != null || episodeIsSet ? episode : this.episode,
       stars: stars ?? this.stars,
     );
   }

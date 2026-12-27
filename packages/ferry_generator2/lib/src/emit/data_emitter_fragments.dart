@@ -5,6 +5,8 @@ import "data_emitter_classes.dart";
 import "data_emitter_context.dart";
 import "data_emitter_fields.dart";
 import "data_emitter_types.dart";
+import "fragment_interface_refs.dart";
+import "selection_comparison.dart";
 import "../ir/model.dart";
 import "../ir/names.dart";
 import "../ir/types.dart";
@@ -20,12 +22,52 @@ void indexFragments({required DataEmitterContext ctx}) {
       selectionSet: resolved,
       inlineTypes: resolved.inlineFragments.keys.toSet(),
     );
-    _indexFragmentInterfaceSelections(
+    _registerInterfaceSelection(
       ctx: ctx,
       fragmentName: fragment.name,
+      interfaceKey: fragment.name.value,
       selectionSet: resolved,
+      parents: const [],
     );
   }
+  // The interfaces for type conditions implement those registered above.
+  for (final fragment in ctx.document.fragments.values) {
+    for (final entry in fragment.selection.inlineFragments.entries) {
+      _registerInterfaceSelection(
+        ctx: ctx,
+        fragmentName: fragment.name,
+        interfaceKey: inlineInterfaceKey(fragment.name, entry.key),
+        selectionSet: _withoutInheritedClasses(
+          entry.value,
+          base: fragment.selection,
+        ),
+        parents: [fragment.name.value],
+      );
+    }
+  }
+}
+
+/// Removes fields with nested selections if [base] already declares them with
+/// the same type.
+SelectionSetIR _withoutInheritedClasses(
+  SelectionSetIR selection, {
+  required SelectionSetIR base,
+}) {
+  bool isInherited(FieldIR field) {
+    final inherited = base.fields[field.responseKey];
+    final nested = field.selectionSet;
+    return nested != null &&
+        inherited != null &&
+        field.typeNode == inherited.typeNode &&
+        isSameSelection(nested, inherited.selectionSet!);
+  }
+
+  return selection.copyWith(
+    fields: {
+      for (final MapEntry(:key, value: field) in selection.fields.entries)
+        if (!isInherited(field)) key: field,
+    },
+  );
 }
 
 ({List<Spec> specs, DataEmitterContext ctx}) buildFragmentInterfaces({
@@ -43,7 +85,6 @@ void indexFragments({required DataEmitterContext ctx}) {
       ctx: ctx,
       interfaceKey: baseKey,
       selectionSet: info.selectionSet,
-      implementsRefs: const [],
     ),
   );
   specs.addAll(
@@ -55,21 +96,20 @@ void indexFragments({required DataEmitterContext ctx}) {
   );
 
   for (final entry in info.selectionSet.inlineFragments.entries) {
-    final typeName = entry.key.value;
-    final inlineKey = "${fragmentName.value}__as$typeName";
+    final inlineKey = inlineInterfaceKey(fragmentName, entry.key);
+    final selectionSet = ctx.fragmentInterfaceSelections[inlineKey]!;
     specs.add(
       _buildFragmentInterfaceClass(
         ctx: ctx,
         interfaceKey: inlineKey,
-        selectionSet: entry.value,
-        implementsRefs: [refer(builtClassName(fragmentName.value))],
+        selectionSet: selectionSet,
       ),
     );
     specs.addAll(
       _buildFragmentNestedInterfaces(
         ctx: ctx,
         interfaceKey: inlineKey,
-        selectionSet: entry.value,
+        selectionSet: selectionSet,
       ),
     );
   }
@@ -99,51 +139,37 @@ void indexFragments({required DataEmitterContext ctx}) {
   return (specs: specs, ctx: ctx);
 }
 
-void _indexFragmentInterfaceSelections({
-  required DataEmitterContext ctx,
-  required FragmentName fragmentName,
-  required SelectionSetIR selectionSet,
-}) {
-  _registerInterfaceSelection(
-    ctx: ctx,
-    fragmentName: fragmentName,
-    interfaceKey: fragmentName.value,
-    selectionSet: selectionSet,
-  );
-  for (final entry in selectionSet.inlineFragments.entries) {
-    _registerInterfaceSelection(
-      ctx: ctx,
-      fragmentName: fragmentName,
-      interfaceKey: "${fragmentName.value}__as${entry.key.value}",
-      selectionSet: entry.value,
-    );
-  }
-}
-
 void _registerInterfaceSelection({
   required DataEmitterContext ctx,
   required FragmentName fragmentName,
   required String interfaceKey,
   required SelectionSetIR selectionSet,
+  required List<String> parents,
 }) {
   if (ctx.fragmentInterfaceSelections.containsKey(interfaceKey)) {
     return;
   }
   ctx.fragmentInterfaceSelections[interfaceKey] = selectionSet;
   ctx.interfaceKeyToFragmentName[interfaceKey] = fragmentName;
+  ctx.interfaceParents[interfaceKey] = parents;
 
   for (final field in selectionSet.fields.values) {
-    if (field.selectionSet == null) continue;
-    if (ctx.config.dataClassConfig.reuseFragments &&
-        field.selectionSet?.reuseFragment != null) {
-      continue;
-    }
-    final nestedKey = "${interfaceKey}_${field.responseKey.value}";
+    final nested = field.selectionSet;
+    if (nested == null || nested.reuseFragment != null) continue;
     _registerInterfaceSelection(
       ctx: ctx,
       fragmentName: fragmentName,
-      interfaceKey: nestedKey,
-      selectionSet: field.selectionSet!,
+      interfaceKey: nestedInterfaceKey(interfaceKey, field.responseKey),
+      selectionSet: nested,
+      parents: {
+        for (final parent in parents)
+          for (final key in ctx.interfaceWithParents(parent))
+            if (ctx.fragmentInterfaceSelections[key]?.fields[field.responseKey]
+                    ?.selectionSet
+                case final inherited?)
+              inherited.reuseFragment?.value ??
+                  nestedInterfaceKey(key, field.responseKey),
+      }.toList(),
     );
   }
 }
@@ -152,7 +178,6 @@ Class _buildFragmentInterfaceClass({
   required DataEmitterContext ctx,
   required String interfaceKey,
   required SelectionSetIR selectionSet,
-  required List<Reference> implementsRefs,
 }) {
   final fieldsList = _buildFragmentInterfaceFieldSpecs(
     ctx: ctx,
@@ -165,7 +190,10 @@ Class _buildFragmentInterfaceClass({
       ..abstract = true
       ..name = builtClassName(interfaceKey)
       ..docs.addAll(ctx.docsForType(selectionSet.parentTypeName))
-      ..implements.addAll(implementsRefs)
+      ..implements.addAll(
+        ctx.interfaceParents[interfaceKey]!
+            .map((parent) => interfaceReference(ctx, parent)),
+      )
       ..methods.addAll(
         fieldsList.map(
           (field) => _buildGetter(field, isOverride: false),
@@ -181,19 +209,17 @@ List<Spec> _buildFragmentNestedInterfaces({
 }) {
   final specs = <Spec>[];
   for (final field in selectionSet.fields.values) {
-    if (field.selectionSet == null) continue;
-    if (ctx.config.dataClassConfig.reuseFragments &&
+    if (field.selectionSet == null ||
         field.selectionSet?.reuseFragment != null) {
       continue;
     }
-    final nestedKey = "${interfaceKey}_${field.responseKey.value}";
+    final nestedKey = nestedInterfaceKey(interfaceKey, field.responseKey);
     if (ctx.generatedInterfaces.add(nestedKey)) {
       specs.add(
         _buildFragmentInterfaceClass(
           ctx: ctx,
           interfaceKey: nestedKey,
           selectionSet: field.selectionSet!,
-          implementsRefs: const [],
         ),
       );
     }
@@ -220,9 +246,7 @@ List<FieldSpec> _buildFragmentInterfaceFieldSpecs({
     final namedTypeName = selection.namedType.name.value;
     final namedTypeKind = selection.namedType.kind;
 
-    final fragmentName = ctx.config.dataClassConfig.reuseFragments
-        ? selection.selectionSet?.reuseFragment
-        : null;
+    final fragmentName = selection.selectionSet?.reuseFragment;
     Reference namedTypeRef;
 
     if (fragmentName != null) {

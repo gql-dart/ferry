@@ -1,0 +1,53 @@
+query ConditionalSpread($details: Boolean!) {
+  human(id: "1") {
+    id
+    ...HumanDetails @include(if: $details)
+  }
+}
+
+query ConditionalSpreadOnly($details: Boolean!) {
+  human(id: "1") {
+    ...HumanDetails @skip(if: $details)
+  }
+}
+
+fragment HumanDetails on Human {
+  name
+  appearsIn
+  friendsConnection {
+    pageInfo {
+      hasNextPage
+    }
+  }
+}
+
+query ConditionalInlineFragment($details: Boolean!) {
+  hero {
+    id
+    ... @include(if: $details) {
+      name
+    }
+    ... on Droid @include(if: $details) {
+      appearsIn
+    }
+  }
+}
+
+query ConditionalAndUnconditionalField($details: Boolean!) {
+  human(id: "1") {
+    name @include(if: $details)
+    ...HumanName
+    friendsConnection @include(if: $details) {
+      pageInfo {
+        hasNextPage
+      }
+    }
+    friendsConnection {
+      totalCount
+    }
+  }
+}
+
+fragment HumanName on Human {
+  name
+}

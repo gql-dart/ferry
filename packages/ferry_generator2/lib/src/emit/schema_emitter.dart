@@ -578,7 +578,10 @@ class _SchemaEmitter {
 
   _InputFieldSpec _oneOfFieldSpecFromDefinition(InputValueDefinitionNode node) {
     final responseKey = node.name.value;
-    final propertyName = identifier(node.name.value);
+    final propertyName = inputIdentifier(
+      node.name.value,
+      useTriState: _useTriState,
+    );
 
     final typeNode = _forceNonNullOuterTypeNode(node.type);
     final namedTypeName = unwrapNamedTypeName(typeNode) ?? "Object";
@@ -754,8 +757,12 @@ class _SchemaEmitter {
 
   _InputFieldSpec _fieldSpecFromDefinition(InputValueDefinitionNode node) {
     final responseKey = node.name.value;
-    final propertyName = identifier(node.name.value);
-    final typeNode = node.type;
+    final propertyName = inputIdentifier(
+      node.name.value,
+      useTriState: _useTriState,
+    );
+    final typeNode =
+        node.defaultValue == null ? node.type : makeTypeNodeNullable(node.type);
     final namedTypeName = unwrapNamedTypeName(typeNode) ?? "Object";
     final typeDef = schema.lookupType(NameNode(value: namedTypeName));
 
@@ -769,7 +776,7 @@ class _SchemaEmitter {
       namedTypeRef = refer("Object");
     }
 
-    final isTriState = _useTriState && !typeNode.isNonNull;
+    final isTriState = _useTriState && !node.type.isNonNull;
     if (isTriState) {
       _usesTriStateValue = true;
     }

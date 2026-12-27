@@ -1,6 +1,7 @@
 import "package:gql/ast.dart";
 import "package:gql/language.dart";
 
+import "../schema/directives.dart";
 import "../schema/schema.dart";
 import "selection_resolver.dart";
 import "../schema/type_utils.dart";
@@ -13,7 +14,7 @@ class DocumentValidator {
   DocumentValidator({
     required this.schema,
     required this.documentIndex,
-  }) : directiveDefinitions = _buildDirectiveDefinitions(schema);
+  }) : directiveDefinitions = directiveDefinitionsOf(schema);
 
   void validate(DocumentNode document) {
     _validateDefinitionNames(document);
@@ -345,6 +346,7 @@ class DocumentValidator {
         expectedType,
         context,
         "argument $argName on $contextName",
+        hasLocationDefault: defsByName[argName]!.defaultValue != null,
       );
     }
 
@@ -390,10 +392,16 @@ class DocumentValidator {
     ValueNode value,
     TypeNode expectedType,
     ValidationContext context,
-    String contextName,
-  ) {
+    String contextName, {
+    bool hasLocationDefault = false,
+  }) {
     if (value is VariableNode) {
-      _validateVariableUsage(value, expectedType, context);
+      _validateVariableUsage(
+        value,
+        expectedType,
+        context,
+        hasLocationDefault: hasLocationDefault,
+      );
       return;
     }
 
@@ -531,6 +539,7 @@ class DocumentValidator {
         fieldDef.type,
         context,
         "input field $fieldName on ${typeDef.name.value}",
+        hasLocationDefault: fieldDef.defaultValue != null,
       );
     }
 
@@ -547,8 +556,9 @@ class DocumentValidator {
   void _validateVariableUsage(
     VariableNode variable,
     TypeNode expectedType,
-    ValidationContext context,
-  ) {
+    ValidationContext context, {
+    required bool hasLocationDefault,
+  }) {
     final variableName = variable.name.value;
     context.usedVariables.add(variableName);
 
@@ -562,7 +572,18 @@ class DocumentValidator {
       );
     }
 
-    if (!_isSubtype(definition.type, expectedType)) {
+    // Spec "All Variable Usages Are Allowed": a nullable variable may be used
+    // in a non-null position if the variable or the position has a default.
+    final variableDefault = definition.defaultValue?.value;
+    final hasVariableDefault =
+        variableDefault != null && variableDefault is! NullValueNode;
+    final allowsNullableVariable = expectedType.isNonNull &&
+        !definition.type.isNonNull &&
+        (hasVariableDefault || hasLocationDefault);
+    final requiredType =
+        allowsNullableVariable ? _withNonNullFalse(expectedType) : expectedType;
+
+    if (!_isSubtype(definition.type, requiredType)) {
       throw StateError(
         "Variable $variableName is not compatible with expected type ${_typeString(expectedType)}",
       );
@@ -662,59 +683,6 @@ class DocumentValidator {
   }
 
   String _typeString(TypeNode node) => printNode(node);
-
-  static Map<String, DirectiveDefinitionNode> _buildDirectiveDefinitions(
-    SchemaIndex schema,
-  ) {
-    final definitions = <String, DirectiveDefinitionNode>{};
-
-    for (final definition in schema.document.definitions) {
-      if (definition is DirectiveDefinitionNode) {
-        definitions[definition.name.value] = definition;
-      }
-    }
-
-    for (final builtIn in _builtInDirectives) {
-      definitions.putIfAbsent(builtIn.name.value, () => builtIn);
-    }
-
-    return definitions;
-  }
-
-  static final List<DirectiveDefinitionNode> _builtInDirectives = [
-    DirectiveDefinitionNode(
-      name: NameNode(value: "skip"),
-      args: [
-        InputValueDefinitionNode(
-          name: NameNode(value: "if"),
-          type:
-              NamedTypeNode(name: NameNode(value: "Boolean"), isNonNull: true),
-        ),
-      ],
-      locations: const [
-        DirectiveLocation.field,
-        DirectiveLocation.fragmentSpread,
-        DirectiveLocation.inlineFragment,
-      ],
-      repeatable: false,
-    ),
-    DirectiveDefinitionNode(
-      name: NameNode(value: "include"),
-      args: [
-        InputValueDefinitionNode(
-          name: NameNode(value: "if"),
-          type:
-              NamedTypeNode(name: NameNode(value: "Boolean"), isNonNull: true),
-        ),
-      ],
-      locations: const [
-        DirectiveLocation.field,
-        DirectiveLocation.fragmentSpread,
-        DirectiveLocation.inlineFragment,
-      ],
-      repeatable: false,
-    ),
-  ];
 }
 
 class ValidationContext {

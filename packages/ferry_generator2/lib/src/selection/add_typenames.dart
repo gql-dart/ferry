@@ -44,7 +44,7 @@ SelectionSetNode _addTypenameSelectionSet(
 }) {
   final selections =
       selectionSet.selections.map(_addTypenameSelection).toList();
-  if (includeTypename && !_hasTypename(selections)) {
+  if (includeTypename && !selections.any(isPlainTypename)) {
     selections.add(
       FieldNode(
         name: NameNode(value: "__typename"),
@@ -77,13 +77,9 @@ SelectionNode _addTypenameSelection(SelectionNode selection) {
   return selection;
 }
 
-bool _hasTypename(List<SelectionNode> selections) {
-  for (final selection in selections) {
-    if (selection is FieldNode &&
-        selection.name.value == "__typename" &&
-        selection.selectionSet == null) {
-      return true;
-    }
-  }
-  return false;
-}
+/// Whether [selection] always returns the type name as `__typename`.
+bool isPlainTypename(SelectionNode selection) =>
+    selection is FieldNode &&
+    selection.name.value == "__typename" &&
+    (selection.alias == null || selection.alias!.value == "__typename") &&
+    selection.directives.isEmpty;

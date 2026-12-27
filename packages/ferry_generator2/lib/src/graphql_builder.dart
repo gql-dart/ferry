@@ -400,11 +400,10 @@ class GraphqlBuilder implements Builder {
     BuildLogSink logSink,
   ) async {
     final schemaId = config.schemaId!;
-    final digest = (await buildStep.digest(schemaId)).toString();
     final cached = _schemaCache;
     if (cached != null &&
         cached.schemaId == schemaId &&
-        cached.digest == digest) {
+        await cached.isUpToDate(buildStep)) {
       logSink.emit(
         LogEvent(
           level: LogLevel.debug,
@@ -425,7 +424,10 @@ class GraphqlBuilder implements Builder {
     final schemaIndex = SchemaIndex.fromDocuments([schemaSource.flatDocument]);
     final cache = _SchemaCache(
       schemaId: schemaId,
-      digest: digest,
+      digests: {
+        for (final source in schemaSource.uniqueSources())
+          source.assetId: (await buildStep.digest(source.assetId)).toString(),
+      },
       source: schemaSource,
       index: schemaIndex,
     );
@@ -457,16 +459,32 @@ class GraphqlBuilder implements Builder {
 
 final class _SchemaCache {
   final AssetId schemaId;
-  final String digest;
+
+  /// Digests of the schema file and everything it imports.
+  final Map<AssetId, String> digests;
   final DocumentSource source;
   final SchemaIndex index;
 
   const _SchemaCache({
     required this.schemaId,
-    required this.digest,
+    required this.digests,
     required this.source,
     required this.index,
   });
+
+  /// Whether no schema file changed since this cache entry was created.
+  ///
+  /// Asking [buildStep] for the digests also registers the schema files as
+  /// dependencies of the step. Without that, build_runner would not rerun the
+  /// step when an imported schema file changes.
+  Future<bool> isUpToDate(BuildStep buildStep) async {
+    for (final MapEntry(key: assetId, value: digest) in digests.entries) {
+      if (!await buildStep.canRead(assetId)) return false;
+      final current = (await buildStep.digest(assetId)).toString();
+      if (current != digest) return false;
+    }
+    return true;
+  }
 }
 
 void _validateEnumFallbacks(

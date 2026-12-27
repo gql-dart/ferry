@@ -1,0 +1,50 @@
+query OverlappingTypeConditions {
+  search(text: "a") {
+    ... on Character {
+      id
+      name
+    }
+    ... on Human {
+      homePlanet
+    }
+    ... on Starship {
+      id
+    }
+  }
+}
+
+query NestedTypeConditions {
+  search(text: "a") {
+    ... on Character {
+      id
+      ... on Human {
+        homePlanet
+      }
+    }
+  }
+}
+
+query FragmentOnConcreteType {
+  human(id: "1") {
+    id
+    ...CharacterWithHumanDetails
+  }
+}
+
+fragment CharacterWithHumanDetails on Character {
+  name
+  ... on Human {
+    homePlanet
+  }
+}
+
+query NarrowerFragmentSpread {
+  hero {
+    ...HumanOnly
+  }
+}
+
+fragment HumanOnly on Human {
+  id
+  name
+}

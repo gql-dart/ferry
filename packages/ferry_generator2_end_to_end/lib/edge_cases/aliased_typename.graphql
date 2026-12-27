@@ -1,0 +1,13 @@
+query AliasedTypename($withType: Boolean!) {
+  hero {
+    type: __typename
+    id
+    ... on Human {
+      homePlanet
+    }
+  }
+  human(id: "1") {
+    __typename @include(if: $withType)
+    id
+  }
+}

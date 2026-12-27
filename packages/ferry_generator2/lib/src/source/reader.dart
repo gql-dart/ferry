@@ -1,5 +1,3 @@
-import "dart:async";
-
 import "package:build/build.dart";
 import "package:gql/language.dart";
 
@@ -40,51 +38,41 @@ Set<AssetId> _getImports(
       .toSet();
 }
 
-Future<DocumentSource> _assetToSource(
-  BuildStep buildStep,
-  AssetId assetId,
-  String sourceExtension,
-  Map<AssetId, Future<DocumentSource>> cache,
-) =>
-    cache.putIfAbsent(assetId, () async {
-      final sourceString = await buildStep.readAsString(assetId);
-      final imports = _getImports(
-        sourceString,
-        sourceExtension,
-        from: assetId,
-      );
-
-      final url = assetId.uri.toString();
-
-      return DocumentSource(
-        url: url,
-        document: parseString(
-          sourceString,
-          url: url,
-        ),
-        imports: await Stream.fromIterable(imports)
-            .asyncMap(
-              (importedAssetId) => _assetToSource(
-                buildStep,
-                importedAssetId,
-                sourceExtension,
-                cache,
-              ),
-            )
-            .toSet(),
-      );
-    });
-
+/// Reads [rootId] (or the input of [buildStep]) and everything it imports.
+///
+/// Every file appears exactly once in the returned tree, below the first file
+/// that reaches it. This keeps the tree finite when files import each other,
+/// and small when many files share the same imports.
 Future<DocumentSource> readDocument(
   BuildStep buildStep,
   String sourceExtension, [
   AssetId? rootId,
-]) {
-  final cache = <AssetId, Future<DocumentSource>>{};
-  return _assetToSource(
-    buildStep,
-    rootId ?? buildStep.inputId,
-    sourceExtension,
-    cache,
-  );
+]) async {
+  final visited = <AssetId>{};
+
+  Future<DocumentSource> read(AssetId assetId) async {
+    visited.add(assetId);
+    final sourceString = await buildStep.readAsString(assetId);
+    final url = assetId.uri.toString();
+    final imports = _getImports(
+      sourceString,
+      sourceExtension,
+      from: assetId,
+    ).toList()
+      ..sort((a, b) => a.uri.toString().compareTo(b.uri.toString()));
+
+    final document = parseString(sourceString, url: url);
+    final importedSources = <DocumentSource>{};
+    for (final importedId in imports) {
+      if (visited.contains(importedId)) continue;
+      importedSources.add(await read(importedId));
+    }
+    return DocumentSource(
+      url: url,
+      document: document,
+      imports: importedSources,
+    );
+  }
+
+  return read(rootId ?? buildStep.inputId);
 }

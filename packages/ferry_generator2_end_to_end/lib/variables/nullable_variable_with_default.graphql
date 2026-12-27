@@ -1,0 +1,5 @@
+query ReviewsForDefaultEpisode($episode: Episode = JEDI) {
+  reviews(episode: $episode) {
+    stars
+  }
+}

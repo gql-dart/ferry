@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:isolate';
 
+import 'package:analyzer/dart/analysis/results.dart';
 import 'package:analyzer/dart/element/element.dart';
+import 'package:analyzer/error/error.dart';
 import 'package:build/build.dart';
 import 'package:build_test/build_test.dart';
 import 'package:package_config/package_config.dart';
@@ -75,4 +77,28 @@ Future<Map<String, LibraryElement>> resolveGeneratedLibraries(
     // with the outputs of later builds that write the same paths.
     packageConfig: await loadPackageConfigUri((await Isolate.packageConfig)!),
   );
+}
+
+/// Compile errors in [assetIds], which are generated libraries in [sources].
+Future<List<String>> compileErrors(
+  Map<String, String> sources,
+  Iterable<String> assetIds, {
+  required String rootPackage,
+}) async {
+  final libraries = await resolveGeneratedLibraries(
+    sources,
+    assetIds,
+    rootPackage: rootPackage,
+  );
+  final errors = <String>[];
+  for (final library in libraries.values) {
+    final result = await library.session
+        .getErrors(library.firstFragment.source.fullName) as ErrorsResult;
+    errors.addAll([
+      for (final diagnostic in result.diagnostics)
+        if (diagnostic.diagnosticCode.severity == DiagnosticSeverity.ERROR)
+          diagnostic.toString(),
+    ]);
+  }
+  return errors;
 }

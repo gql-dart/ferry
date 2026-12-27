@@ -115,6 +115,19 @@ final class SelectionSetIR {
     required this.unconditionalFragmentSpreads,
     required this.reuseFragment,
   });
+
+  SelectionSetIR copyWith({
+    Map<ResponseKey, FieldIR>? fields,
+    Map<TypeName, SelectionSetIR>? inlineFragments,
+  }) =>
+      SelectionSetIR(
+        parentTypeName: parentTypeName,
+        fields: fields ?? this.fields,
+        inlineFragments: inlineFragments ?? this.inlineFragments,
+        fragmentSpreads: fragmentSpreads,
+        unconditionalFragmentSpreads: unconditionalFragmentSpreads,
+        reuseFragment: reuseFragment,
+      );
 }
 
 /// IR representation of a field selection.
@@ -158,9 +171,13 @@ final class VariableIR {
   /// Named type info for the variable's base type.
   final NamedTypeInfo namedType;
 
+  /// Whether the variable can be omitted because it has a default value.
+  final bool hasDefaultValue;
+
   const VariableIR({
     required this.name,
     required this.typeNode,
     required this.namedType,
+    this.hasDefaultValue = false,
   });
 }

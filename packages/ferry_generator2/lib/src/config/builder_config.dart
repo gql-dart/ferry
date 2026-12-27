@@ -119,6 +119,18 @@ class BuilderConfig {
       );
     }
 
+    for (final MapEntry(key: scalar, value: override)
+        in builderConfig.typeOverrides.entries) {
+      if (_typesWithoutJsonSupport.contains(override.type) &&
+          (override.fromJsonFunctionName == null ||
+              override.toJsonFunctionName == null)) {
+        warnings.add(
+          "scalars.$scalar needs from_json and to_json, because JSON has no "
+          "${override.type} values.",
+        );
+      }
+    }
+
     return BuilderConfigParseResult(
       config: builderConfig,
       warnings: warnings,
@@ -476,6 +488,9 @@ TriStateValueConfig _getTriStateOptionalsConfig(bool configValue) {
       ? TriStateValueConfig.onAllNullableFields
       : TriStateValueConfig.never;
 }
+
+/// Types from `dart:core` that need a conversion from and to JSON.
+const _typesWithoutJsonSupport = {"BigInt", "DateTime", "Duration", "Uri"};
 
 Map<String, TypeOverrideConfig> _getTypeOverrides(
   Map<String, Object?> overrides,

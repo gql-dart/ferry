@@ -1,0 +1,15 @@
+query DirectiveVariables($withName: Boolean!, $skipFriends: Boolean!) {
+  hero {
+    ...HeroWithDirectives
+  }
+}
+
+fragment HeroWithDirectives on Character {
+  id
+  name @include(if: $withName)
+  ... @skip(if: $skipFriends) {
+    friendsConnection {
+      totalCount
+    }
+  }
+}

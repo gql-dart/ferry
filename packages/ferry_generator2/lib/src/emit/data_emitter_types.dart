@@ -29,6 +29,14 @@ class FieldSpec {
   final SelectionSetIR? selectionSet;
   final String? description;
 
+  /// Whether a class has to be generated for the nested selections, as opposed
+  /// to using a class that another selection generates.
+  final bool needsClass;
+
+  /// Names of the data classes the class of this field has to implement,
+  /// because a supertype declares the field with these types.
+  final List<String> refines;
+
   const FieldSpec({
     required this.responseKey,
     required this.propertyName,
@@ -38,6 +46,47 @@ class FieldSpec {
     required this.namedTypeRef,
     required this.selectionSet,
     required this.description,
+    this.needsClass = false,
+    this.refines = const [],
+  });
+}
+
+/// What other data classes need to know about a generated class to be a subtype
+/// of it.
+class DataClassShape {
+  final String className;
+
+  /// All fields including inherited ones, by response key.
+  final Map<ResponseKey, FieldSpec> fields;
+
+  /// Keys of all fragment interfaces the class implements.
+  final Set<String> interfaceKeys;
+
+  /// Properties for which `copyWith` has an `IsSet` parameter.
+  final Set<String> isSetProperties;
+
+  const DataClassShape({
+    required this.className,
+    required this.fields,
+    required this.interfaceKeys,
+    required this.isSetProperties,
+  });
+}
+
+/// The classes generated for one selection set.
+class DataClassNode {
+  final SelectionSetIR selection;
+
+  /// The only class, or the sealed base class if there are [variants].
+  final DataClassShape base;
+  final Map<TypeName, DataClassShape> variants;
+  final DataClassShape? unknown;
+
+  const DataClassNode({
+    required this.selection,
+    required this.base,
+    this.variants = const {},
+    this.unknown,
   });
 }
 

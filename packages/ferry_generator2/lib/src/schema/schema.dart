@@ -340,6 +340,55 @@ class SchemaIndex {
     return _possibleTypesCache = possibleTypes;
   }
 
+  /// The names of all object types an object of type [typeName] can have.
+  Set<String> possibleTypesOf(String typeName) {
+    if (lookupType(NameNode(value: typeName)) is ObjectTypeDefinitionNode) {
+      return {typeName};
+    }
+    return possibleTypesMap()[typeName] ?? const {};
+  }
+
+  /// Sorts type conditions so that the first one matching an object is the most
+  /// specific one: object types first, then by number of possible types.
+  List<String> dispatchOrder({
+    required String parentType,
+    required Iterable<String> conditions,
+  }) {
+    final parentTypes = possibleTypesOf(parentType);
+    int rank(String condition) {
+      if (lookupType(NameNode(value: condition)) is ObjectTypeDefinitionNode) {
+        return 0;
+      }
+      final types = possibleTypesOf(condition);
+      return parentTypes.isEmpty
+          ? types.length
+          : types.intersection(parentTypes).length;
+    }
+
+    final ranked = [
+      for (final (index, condition) in conditions.indexed)
+        (rank: rank(condition), index: index, condition: condition),
+    ]..sort(
+        (a, b) => a.rank != b.rank
+            ? a.rank.compareTo(b.rank)
+            : a.index.compareTo(b.index),
+      );
+    return [for (final entry in ranked) entry.condition];
+  }
+
+  /// The most specific of [conditions] that matches [concreteType], if any.
+  String? dispatchCondition({
+    required String parentType,
+    required Iterable<String> conditions,
+    required String concreteType,
+  }) {
+    for (final condition
+        in dispatchOrder(parentType: parentType, conditions: conditions)) {
+      if (possibleTypesOf(condition).contains(concreteType)) return condition;
+    }
+    return null;
+  }
+
   FieldDefinitionNode? lookupFieldDefinitionNode(
     TypeDefinitionNode onType,
     NameNode field,
