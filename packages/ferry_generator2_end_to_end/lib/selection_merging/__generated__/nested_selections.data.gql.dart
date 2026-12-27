@@ -175,7 +175,6 @@ class GHeroWithConnectionData__asHuman extends GHeroWithConnectionData
 
   Map<String, dynamic> toJson() {
     final _$result = super.toJson();
-    _$result['friendsConnection'] = this.friendsConnection.toJson();
     return _$result;
   }
 
@@ -669,7 +668,6 @@ class GRefinedNestedSelectionData_hero__asHuman
 
   Map<String, dynamic> toJson() {
     final _$result = super.toJson();
-    _$result['friendsConnection'] = this.friendsConnection.toJson();
     return _$result;
   }
 
@@ -1225,12 +1223,6 @@ class GRefinedPolymorphicSelectionData_hero__asHuman
 
   Map<String, dynamic> toJson() {
     final _$result = super.toJson();
-    final _$friendsValue = this.friends;
-    _$result['friends'] = _$friendsValue == null
-        ? null
-        : _$friendsValue
-            .map((_$e) => _$e == null ? null : _$e.toJson())
-            .toList();
     return _$result;
   }
 
