@@ -17,6 +17,7 @@ type Item {
 
 type Query {
   items(where: JSON): [Item!]!
+  page(first: Int!, after: Int! = 0, sizes: [Int!]): [Item!]!
 }
 ''';
 
@@ -100,6 +101,60 @@ query Items($where: String) {
 ''',
       'Variable where is not compatible with expected type JSON',
     );
+  });
+
+  group('nullable variable in a non-null position', () {
+    test('is allowed if the variable has a default value', () {
+      _validate(r'''
+query Page($first: Int = 5) {
+  page(first: $first) {
+    id
+  }
+}
+''');
+    });
+
+    test('is allowed if the argument has a default value', () {
+      _validate(r'''
+query Page($after: Int) {
+  page(first: 1, after: $after) {
+    id
+  }
+}
+''');
+    });
+
+    for (final (description, definition) in [
+      ('has no default value', r'$first: Int'),
+      ('defaults to null', r'$first: Int = null'),
+      ('has a different type', r'$first: String = "5"'),
+    ]) {
+      test('fails if the variable $description', () {
+        _expectValidationFailure(
+          '''
+query Page($definition) {
+  page(first: \$first) {
+    id
+  }
+}
+''',
+          'Variable first is not compatible with expected type Int!',
+        );
+      });
+    }
+
+    test('fails inside a list, where defaults do not apply', () {
+      _expectValidationFailure(
+        r'''
+query Page($size: Int) {
+  page(first: 1, sizes: [$size]) {
+    id
+  }
+}
+''',
+        'Variable size is not compatible with expected type Int!',
+      );
+    });
   });
 }
 

@@ -345,6 +345,7 @@ class DocumentValidator {
         expectedType,
         context,
         "argument $argName on $contextName",
+        hasLocationDefault: defsByName[argName]!.defaultValue != null,
       );
     }
 
@@ -390,10 +391,16 @@ class DocumentValidator {
     ValueNode value,
     TypeNode expectedType,
     ValidationContext context,
-    String contextName,
-  ) {
+    String contextName, {
+    bool hasLocationDefault = false,
+  }) {
     if (value is VariableNode) {
-      _validateVariableUsage(value, expectedType, context);
+      _validateVariableUsage(
+        value,
+        expectedType,
+        context,
+        hasLocationDefault: hasLocationDefault,
+      );
       return;
     }
 
@@ -531,6 +538,7 @@ class DocumentValidator {
         fieldDef.type,
         context,
         "input field $fieldName on ${typeDef.name.value}",
+        hasLocationDefault: fieldDef.defaultValue != null,
       );
     }
 
@@ -547,8 +555,9 @@ class DocumentValidator {
   void _validateVariableUsage(
     VariableNode variable,
     TypeNode expectedType,
-    ValidationContext context,
-  ) {
+    ValidationContext context, {
+    required bool hasLocationDefault,
+  }) {
     final variableName = variable.name.value;
     context.usedVariables.add(variableName);
 
@@ -562,7 +571,18 @@ class DocumentValidator {
       );
     }
 
-    if (!_isSubtype(definition.type, expectedType)) {
+    // Spec "All Variable Usages Are Allowed": a nullable variable may be used
+    // in a non-null position if the variable or the position has a default.
+    final variableDefault = definition.defaultValue?.value;
+    final hasVariableDefault =
+        variableDefault != null && variableDefault is! NullValueNode;
+    final allowsNullableVariable = expectedType.isNonNull &&
+        !definition.type.isNonNull &&
+        (hasVariableDefault || hasLocationDefault);
+    final requiredType =
+        allowsNullableVariable ? _withNonNullFalse(expectedType) : expectedType;
+
+    if (!_isSubtype(definition.type, requiredType)) {
       throw StateError(
         "Variable $variableName is not compatible with expected type ${_typeString(expectedType)}",
       );
