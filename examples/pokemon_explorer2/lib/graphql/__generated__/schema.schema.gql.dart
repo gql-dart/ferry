@@ -859,7 +859,7 @@ enum Gability_select_column {
   generation_id,
   id,
   is_main_series,
-  name;
+  Gname;
 
   static Gability_select_column fromJson(String value) {
     switch (value) {
@@ -870,7 +870,7 @@ enum Gability_select_column {
       case r'is_main_series':
         return Gability_select_column.is_main_series;
       case r'name':
-        return Gability_select_column.name;
+        return Gability_select_column.Gname;
       default:
         throw ArgumentError.value(
             value, 'value', 'Unknown Gability_select_column value');
@@ -885,7 +885,7 @@ enum Gability_select_column {
         return r'id';
       case Gability_select_column.is_main_series:
         return r'is_main_series';
-      case Gability_select_column.name:
+      case Gability_select_column.Gname:
         return r'name';
     }
   }
@@ -5633,7 +5633,7 @@ enum Gabilityname_select_column {
   ability_id,
   id,
   language_id,
-  name;
+  Gname;
 
   static Gabilityname_select_column fromJson(String value) {
     switch (value) {
@@ -5644,7 +5644,7 @@ enum Gabilityname_select_column {
       case r'language_id':
         return Gabilityname_select_column.language_id;
       case r'name':
-        return Gabilityname_select_column.name;
+        return Gabilityname_select_column.Gname;
       default:
         throw ArgumentError.value(
             value, 'value', 'Unknown Gabilityname_select_column value');
@@ -5659,7 +5659,7 @@ enum Gabilityname_select_column {
         return r'id';
       case Gabilityname_select_column.language_id:
         return r'language_id';
-      case Gabilityname_select_column.name:
+      case Gabilityname_select_column.Gname:
         return r'name';
     }
   }
@@ -6952,7 +6952,7 @@ enum Gberry_select_column {
   id,
   item_id,
   max_harvest,
-  name,
+  Gname,
   natural_gift_power,
   natural_gift_type_id,
   size,
@@ -6972,7 +6972,7 @@ enum Gberry_select_column {
       case r'max_harvest':
         return Gberry_select_column.max_harvest;
       case r'name':
-        return Gberry_select_column.name;
+        return Gberry_select_column.Gname;
       case r'natural_gift_power':
         return Gberry_select_column.natural_gift_power;
       case r'natural_gift_type_id':
@@ -7001,7 +7001,7 @@ enum Gberry_select_column {
         return r'item_id';
       case Gberry_select_column.max_harvest:
         return r'max_harvest';
-      case Gberry_select_column.name:
+      case Gberry_select_column.Gname:
         return r'name';
       case Gberry_select_column.natural_gift_power:
         return r'natural_gift_power';
@@ -8001,14 +8001,14 @@ class Gberryfirmness_order_by {
 
 enum Gberryfirmness_select_column {
   id,
-  name;
+  Gname;
 
   static Gberryfirmness_select_column fromJson(String value) {
     switch (value) {
       case r'id':
         return Gberryfirmness_select_column.id;
       case r'name':
-        return Gberryfirmness_select_column.name;
+        return Gberryfirmness_select_column.Gname;
       default:
         throw ArgumentError.value(
             value, 'value', 'Unknown Gberryfirmness_select_column value');
@@ -8019,7 +8019,7 @@ enum Gberryfirmness_select_column {
     switch (this) {
       case Gberryfirmness_select_column.id:
         return r'id';
-      case Gberryfirmness_select_column.name:
+      case Gberryfirmness_select_column.Gname:
         return r'name';
     }
   }
@@ -8594,7 +8594,7 @@ enum Gberryfirmnessname_select_column {
   berry_firmness_id,
   id,
   language_id,
-  name;
+  Gname;
 
   static Gberryfirmnessname_select_column fromJson(String value) {
     switch (value) {
@@ -8605,7 +8605,7 @@ enum Gberryfirmnessname_select_column {
       case r'language_id':
         return Gberryfirmnessname_select_column.language_id;
       case r'name':
-        return Gberryfirmnessname_select_column.name;
+        return Gberryfirmnessname_select_column.Gname;
       default:
         throw ArgumentError.value(
             value, 'value', 'Unknown Gberryfirmnessname_select_column value');
@@ -8620,7 +8620,7 @@ enum Gberryfirmnessname_select_column {
         return r'id';
       case Gberryfirmnessname_select_column.language_id:
         return r'language_id';
-      case Gberryfirmnessname_select_column.name:
+      case Gberryfirmnessname_select_column.Gname:
         return r'name';
     }
   }
@@ -9585,7 +9585,7 @@ class Gberryflavor_order_by {
 enum Gberryflavor_select_column {
   contest_type_id,
   id,
-  name;
+  Gname;
 
   static Gberryflavor_select_column fromJson(String value) {
     switch (value) {
@@ -9594,7 +9594,7 @@ enum Gberryflavor_select_column {
       case r'id':
         return Gberryflavor_select_column.id;
       case r'name':
-        return Gberryflavor_select_column.name;
+        return Gberryflavor_select_column.Gname;
       default:
         throw ArgumentError.value(
             value, 'value', 'Unknown Gberryflavor_select_column value');
@@ -9607,7 +9607,7 @@ enum Gberryflavor_select_column {
         return r'contest_type_id';
       case Gberryflavor_select_column.id:
         return r'id';
-      case Gberryflavor_select_column.name:
+      case Gberryflavor_select_column.Gname:
         return r'name';
     }
   }
@@ -11426,7 +11426,7 @@ enum Gberryflavorname_select_column {
   berry_flavor_id,
   id,
   language_id,
-  name;
+  Gname;
 
   static Gberryflavorname_select_column fromJson(String value) {
     switch (value) {
@@ -11437,7 +11437,7 @@ enum Gberryflavorname_select_column {
       case r'language_id':
         return Gberryflavorname_select_column.language_id;
       case r'name':
-        return Gberryflavorname_select_column.name;
+        return Gberryflavorname_select_column.Gname;
       default:
         throw ArgumentError.value(
             value, 'value', 'Unknown Gberryflavorname_select_column value');
@@ -11452,7 +11452,7 @@ enum Gberryflavorname_select_column {
         return r'id';
       case Gberryflavorname_select_column.language_id:
         return r'language_id';
-      case Gberryflavorname_select_column.name:
+      case Gberryflavorname_select_column.Gname:
         return r'name';
     }
   }
@@ -16930,14 +16930,14 @@ class Gcontesttype_order_by {
 
 enum Gcontesttype_select_column {
   id,
-  name;
+  Gname;
 
   static Gcontesttype_select_column fromJson(String value) {
     switch (value) {
       case r'id':
         return Gcontesttype_select_column.id;
       case r'name':
-        return Gcontesttype_select_column.name;
+        return Gcontesttype_select_column.Gname;
       default:
         throw ArgumentError.value(
             value, 'value', 'Unknown Gcontesttype_select_column value');
@@ -16948,7 +16948,7 @@ enum Gcontesttype_select_column {
     switch (this) {
       case Gcontesttype_select_column.id:
         return r'id';
-      case Gcontesttype_select_column.name:
+      case Gcontesttype_select_column.Gname:
         return r'name';
     }
   }
@@ -17607,7 +17607,7 @@ enum Gcontesttypename_select_column {
   flavor,
   id,
   language_id,
-  name;
+  Gname;
 
   static Gcontesttypename_select_column fromJson(String value) {
     switch (value) {
@@ -17622,7 +17622,7 @@ enum Gcontesttypename_select_column {
       case r'language_id':
         return Gcontesttypename_select_column.language_id;
       case r'name':
-        return Gcontesttypename_select_column.name;
+        return Gcontesttypename_select_column.Gname;
       default:
         throw ArgumentError.value(
             value, 'value', 'Unknown Gcontesttypename_select_column value');
@@ -17641,7 +17641,7 @@ enum Gcontesttypename_select_column {
         return r'id';
       case Gcontesttypename_select_column.language_id:
         return r'language_id';
-      case Gcontesttypename_select_column.name:
+      case Gcontesttypename_select_column.Gname:
         return r'name';
     }
   }
@@ -18146,14 +18146,14 @@ class Gegggroup_order_by {
 
 enum Gegggroup_select_column {
   id,
-  name;
+  Gname;
 
   static Gegggroup_select_column fromJson(String value) {
     switch (value) {
       case r'id':
         return Gegggroup_select_column.id;
       case r'name':
-        return Gegggroup_select_column.name;
+        return Gegggroup_select_column.Gname;
       default:
         throw ArgumentError.value(
             value, 'value', 'Unknown Gegggroup_select_column value');
@@ -18164,7 +18164,7 @@ enum Gegggroup_select_column {
     switch (this) {
       case Gegggroup_select_column.id:
         return r'id';
-      case Gegggroup_select_column.name:
+      case Gegggroup_select_column.Gname:
         return r'name';
     }
   }
@@ -18737,7 +18737,7 @@ enum Gegggroupname_select_column {
   egg_group_id,
   id,
   language_id,
-  name;
+  Gname;
 
   static Gegggroupname_select_column fromJson(String value) {
     switch (value) {
@@ -18748,7 +18748,7 @@ enum Gegggroupname_select_column {
       case r'language_id':
         return Gegggroupname_select_column.language_id;
       case r'name':
-        return Gegggroupname_select_column.name;
+        return Gegggroupname_select_column.Gname;
       default:
         throw ArgumentError.value(
             value, 'value', 'Unknown Gegggroupname_select_column value');
@@ -18763,7 +18763,7 @@ enum Gegggroupname_select_column {
         return r'id';
       case Gegggroupname_select_column.language_id:
         return r'language_id';
-      case Gegggroupname_select_column.name:
+      case Gegggroupname_select_column.Gname:
         return r'name';
     }
   }
@@ -20743,14 +20743,14 @@ class Gencountercondition_order_by {
 
 enum Gencountercondition_select_column {
   id,
-  name;
+  Gname;
 
   static Gencountercondition_select_column fromJson(String value) {
     switch (value) {
       case r'id':
         return Gencountercondition_select_column.id;
       case r'name':
-        return Gencountercondition_select_column.name;
+        return Gencountercondition_select_column.Gname;
       default:
         throw ArgumentError.value(
             value, 'value', 'Unknown Gencountercondition_select_column value');
@@ -20761,7 +20761,7 @@ enum Gencountercondition_select_column {
     switch (this) {
       case Gencountercondition_select_column.id:
         return r'id';
-      case Gencountercondition_select_column.name:
+      case Gencountercondition_select_column.Gname:
         return r'name';
     }
   }
@@ -21344,7 +21344,7 @@ enum Gencounterconditionname_select_column {
   encounter_condition_id,
   id,
   language_id,
-  name;
+  Gname;
 
   static Gencounterconditionname_select_column fromJson(String value) {
     switch (value) {
@@ -21355,7 +21355,7 @@ enum Gencounterconditionname_select_column {
       case r'language_id':
         return Gencounterconditionname_select_column.language_id;
       case r'name':
-        return Gencounterconditionname_select_column.name;
+        return Gencounterconditionname_select_column.Gname;
       default:
         throw ArgumentError.value(value, 'value',
             'Unknown Gencounterconditionname_select_column value');
@@ -21370,7 +21370,7 @@ enum Gencounterconditionname_select_column {
         return r'id';
       case Gencounterconditionname_select_column.language_id:
         return r'language_id';
-      case Gencounterconditionname_select_column.name:
+      case Gencounterconditionname_select_column.Gname:
         return r'name';
     }
   }
@@ -22448,7 +22448,7 @@ enum Gencounterconditionvalue_select_column {
   encounter_condition_id,
   id,
   is_default,
-  name;
+  Gname;
 
   static Gencounterconditionvalue_select_column fromJson(String value) {
     switch (value) {
@@ -22459,7 +22459,7 @@ enum Gencounterconditionvalue_select_column {
       case r'is_default':
         return Gencounterconditionvalue_select_column.is_default;
       case r'name':
-        return Gencounterconditionvalue_select_column.name;
+        return Gencounterconditionvalue_select_column.Gname;
       default:
         throw ArgumentError.value(value, 'value',
             'Unknown Gencounterconditionvalue_select_column value');
@@ -22474,7 +22474,7 @@ enum Gencounterconditionvalue_select_column {
         return r'id';
       case Gencounterconditionvalue_select_column.is_default:
         return r'is_default';
-      case Gencounterconditionvalue_select_column.name:
+      case Gencounterconditionvalue_select_column.Gname:
         return r'name';
     }
   }
@@ -24298,7 +24298,7 @@ enum Gencounterconditionvaluename_select_column {
   encounter_condition_value_id,
   id,
   language_id,
-  name;
+  Gname;
 
   static Gencounterconditionvaluename_select_column fromJson(String value) {
     switch (value) {
@@ -24310,7 +24310,7 @@ enum Gencounterconditionvaluename_select_column {
       case r'language_id':
         return Gencounterconditionvaluename_select_column.language_id;
       case r'name':
-        return Gencounterconditionvaluename_select_column.name;
+        return Gencounterconditionvaluename_select_column.Gname;
       default:
         throw ArgumentError.value(value, 'value',
             'Unknown Gencounterconditionvaluename_select_column value');
@@ -24326,7 +24326,7 @@ enum Gencounterconditionvaluename_select_column {
         return r'id';
       case Gencounterconditionvaluename_select_column.language_id:
         return r'language_id';
-      case Gencounterconditionvaluename_select_column.name:
+      case Gencounterconditionvaluename_select_column.Gname:
         return r'name';
     }
   }
@@ -24924,7 +24924,7 @@ class Gencountermethod_order_by {
 
 enum Gencountermethod_select_column {
   id,
-  name,
+  Gname,
   order;
 
   static Gencountermethod_select_column fromJson(String value) {
@@ -24932,7 +24932,7 @@ enum Gencountermethod_select_column {
       case r'id':
         return Gencountermethod_select_column.id;
       case r'name':
-        return Gencountermethod_select_column.name;
+        return Gencountermethod_select_column.Gname;
       case r'order':
         return Gencountermethod_select_column.order;
       default:
@@ -24945,7 +24945,7 @@ enum Gencountermethod_select_column {
     switch (this) {
       case Gencountermethod_select_column.id:
         return r'id';
-      case Gencountermethod_select_column.name:
+      case Gencountermethod_select_column.Gname:
         return r'name';
       case Gencountermethod_select_column.order:
         return r'order';
@@ -25525,7 +25525,7 @@ enum Gencountermethodname_select_column {
   encounter_method_id,
   id,
   language_id,
-  name;
+  Gname;
 
   static Gencountermethodname_select_column fromJson(String value) {
     switch (value) {
@@ -25536,7 +25536,7 @@ enum Gencountermethodname_select_column {
       case r'language_id':
         return Gencountermethodname_select_column.language_id;
       case r'name':
-        return Gencountermethodname_select_column.name;
+        return Gencountermethodname_select_column.Gname;
       default:
         throw ArgumentError.value(
             value, 'value', 'Unknown Gencountermethodname_select_column value');
@@ -25551,7 +25551,7 @@ enum Gencountermethodname_select_column {
         return r'id';
       case Gencountermethodname_select_column.language_id:
         return r'language_id';
-      case Gencountermethodname_select_column.name:
+      case Gencountermethodname_select_column.Gname:
         return r'name';
     }
   }
@@ -27983,14 +27983,14 @@ class Gevolutiontrigger_order_by {
 
 enum Gevolutiontrigger_select_column {
   id,
-  name;
+  Gname;
 
   static Gevolutiontrigger_select_column fromJson(String value) {
     switch (value) {
       case r'id':
         return Gevolutiontrigger_select_column.id;
       case r'name':
-        return Gevolutiontrigger_select_column.name;
+        return Gevolutiontrigger_select_column.Gname;
       default:
         throw ArgumentError.value(
             value, 'value', 'Unknown Gevolutiontrigger_select_column value');
@@ -28001,7 +28001,7 @@ enum Gevolutiontrigger_select_column {
     switch (this) {
       case Gevolutiontrigger_select_column.id:
         return r'id';
-      case Gevolutiontrigger_select_column.name:
+      case Gevolutiontrigger_select_column.Gname:
         return r'name';
     }
   }
@@ -28579,7 +28579,7 @@ enum Gevolutiontriggername_select_column {
   evolution_trigger_id,
   id,
   language_id,
-  name;
+  Gname;
 
   static Gevolutiontriggername_select_column fromJson(String value) {
     switch (value) {
@@ -28590,7 +28590,7 @@ enum Gevolutiontriggername_select_column {
       case r'language_id':
         return Gevolutiontriggername_select_column.language_id;
       case r'name':
-        return Gevolutiontriggername_select_column.name;
+        return Gevolutiontriggername_select_column.Gname;
       default:
         throw ArgumentError.value(value, 'value',
             'Unknown Gevolutiontriggername_select_column value');
@@ -28605,7 +28605,7 @@ enum Gevolutiontriggername_select_column {
         return r'id';
       case Gevolutiontriggername_select_column.language_id:
         return r'language_id';
-      case Gevolutiontriggername_select_column.name:
+      case Gevolutiontriggername_select_column.Gname:
         return r'name';
     }
   }
@@ -30048,14 +30048,14 @@ class Ggender_order_by {
 
 enum Ggender_select_column {
   id,
-  name;
+  Gname;
 
   static Ggender_select_column fromJson(String value) {
     switch (value) {
       case r'id':
         return Ggender_select_column.id;
       case r'name':
-        return Ggender_select_column.name;
+        return Ggender_select_column.Gname;
       default:
         throw ArgumentError.value(
             value, 'value', 'Unknown Ggender_select_column value');
@@ -30066,7 +30066,7 @@ enum Ggender_select_column {
     switch (this) {
       case Ggender_select_column.id:
         return r'id';
-      case Ggender_select_column.name:
+      case Ggender_select_column.Gname:
         return r'name';
     }
   }
@@ -31025,7 +31025,7 @@ class Ggeneration_order_by {
 
 enum Ggeneration_select_column {
   id,
-  name,
+  Gname,
   region_id;
 
   static Ggeneration_select_column fromJson(String value) {
@@ -31033,7 +31033,7 @@ enum Ggeneration_select_column {
       case r'id':
         return Ggeneration_select_column.id;
       case r'name':
-        return Ggeneration_select_column.name;
+        return Ggeneration_select_column.Gname;
       case r'region_id':
         return Ggeneration_select_column.region_id;
       default:
@@ -31046,7 +31046,7 @@ enum Ggeneration_select_column {
     switch (this) {
       case Ggeneration_select_column.id:
         return r'id';
-      case Ggeneration_select_column.name:
+      case Ggeneration_select_column.Gname:
         return r'name';
       case Ggeneration_select_column.region_id:
         return r'region_id';
@@ -31868,7 +31868,7 @@ enum Ggenerationname_select_column {
   generation_id,
   id,
   language_id,
-  name;
+  Gname;
 
   static Ggenerationname_select_column fromJson(String value) {
     switch (value) {
@@ -31879,7 +31879,7 @@ enum Ggenerationname_select_column {
       case r'language_id':
         return Ggenerationname_select_column.language_id;
       case r'name':
-        return Ggenerationname_select_column.name;
+        return Ggenerationname_select_column.Gname;
       default:
         throw ArgumentError.value(
             value, 'value', 'Unknown Ggenerationname_select_column value');
@@ -31894,7 +31894,7 @@ enum Ggenerationname_select_column {
         return r'id';
       case Ggenerationname_select_column.language_id:
         return r'language_id';
-      case Ggenerationname_select_column.name:
+      case Ggenerationname_select_column.Gname:
         return r'name';
     }
   }
@@ -32496,7 +32496,7 @@ class Ggrowthrate_order_by {
 enum Ggrowthrate_select_column {
   formula,
   id,
-  name;
+  Gname;
 
   static Ggrowthrate_select_column fromJson(String value) {
     switch (value) {
@@ -32505,7 +32505,7 @@ enum Ggrowthrate_select_column {
       case r'id':
         return Ggrowthrate_select_column.id;
       case r'name':
-        return Ggrowthrate_select_column.name;
+        return Ggrowthrate_select_column.Gname;
       default:
         throw ArgumentError.value(
             value, 'value', 'Unknown Ggrowthrate_select_column value');
@@ -32518,7 +32518,7 @@ enum Ggrowthrate_select_column {
         return r'formula';
       case Ggrowthrate_select_column.id:
         return r'id';
-      case Ggrowthrate_select_column.name:
+      case Ggrowthrate_select_column.Gname:
         return r'name';
     }
   }
@@ -34626,7 +34626,7 @@ enum Gitem_select_column {
   id,
   item_category_id,
   item_fling_effect_id,
-  name;
+  Gname;
 
   static Gitem_select_column fromJson(String value) {
     switch (value) {
@@ -34641,7 +34641,7 @@ enum Gitem_select_column {
       case r'item_fling_effect_id':
         return Gitem_select_column.item_fling_effect_id;
       case r'name':
-        return Gitem_select_column.name;
+        return Gitem_select_column.Gname;
       default:
         throw ArgumentError.value(
             value, 'value', 'Unknown Gitem_select_column value');
@@ -34660,7 +34660,7 @@ enum Gitem_select_column {
         return r'item_category_id';
       case Gitem_select_column.item_fling_effect_id:
         return r'item_fling_effect_id';
-      case Gitem_select_column.name:
+      case Gitem_select_column.Gname:
         return r'name';
     }
   }
@@ -35347,14 +35347,14 @@ class Gitemattribute_order_by {
 
 enum Gitemattribute_select_column {
   id,
-  name;
+  Gname;
 
   static Gitemattribute_select_column fromJson(String value) {
     switch (value) {
       case r'id':
         return Gitemattribute_select_column.id;
       case r'name':
-        return Gitemattribute_select_column.name;
+        return Gitemattribute_select_column.Gname;
       default:
         throw ArgumentError.value(
             value, 'value', 'Unknown Gitemattribute_select_column value');
@@ -35365,7 +35365,7 @@ enum Gitemattribute_select_column {
     switch (this) {
       case Gitemattribute_select_column.id:
         return r'id';
-      case Gitemattribute_select_column.name:
+      case Gitemattribute_select_column.Gname:
         return r'name';
     }
   }
@@ -37742,7 +37742,7 @@ enum Gitemattributename_select_column {
   id,
   item_attribute_id,
   language_id,
-  name;
+  Gname;
 
   static Gitemattributename_select_column fromJson(String value) {
     switch (value) {
@@ -37753,7 +37753,7 @@ enum Gitemattributename_select_column {
       case r'language_id':
         return Gitemattributename_select_column.language_id;
       case r'name':
-        return Gitemattributename_select_column.name;
+        return Gitemattributename_select_column.Gname;
       default:
         throw ArgumentError.value(
             value, 'value', 'Unknown Gitemattributename_select_column value');
@@ -37768,7 +37768,7 @@ enum Gitemattributename_select_column {
         return r'item_attribute_id';
       case Gitemattributename_select_column.language_id:
         return r'language_id';
-      case Gitemattributename_select_column.name:
+      case Gitemattributename_select_column.Gname:
         return r'name';
     }
   }
@@ -38655,7 +38655,7 @@ class Gitemcategory_order_by {
 enum Gitemcategory_select_column {
   id,
   item_pocket_id,
-  name;
+  Gname;
 
   static Gitemcategory_select_column fromJson(String value) {
     switch (value) {
@@ -38664,7 +38664,7 @@ enum Gitemcategory_select_column {
       case r'item_pocket_id':
         return Gitemcategory_select_column.item_pocket_id;
       case r'name':
-        return Gitemcategory_select_column.name;
+        return Gitemcategory_select_column.Gname;
       default:
         throw ArgumentError.value(
             value, 'value', 'Unknown Gitemcategory_select_column value');
@@ -38677,7 +38677,7 @@ enum Gitemcategory_select_column {
         return r'id';
       case Gitemcategory_select_column.item_pocket_id:
         return r'item_pocket_id';
-      case Gitemcategory_select_column.name:
+      case Gitemcategory_select_column.Gname:
         return r'name';
     }
   }
@@ -39499,7 +39499,7 @@ enum Gitemcategoryname_select_column {
   id,
   item_category_id,
   language_id,
-  name;
+  Gname;
 
   static Gitemcategoryname_select_column fromJson(String value) {
     switch (value) {
@@ -39510,7 +39510,7 @@ enum Gitemcategoryname_select_column {
       case r'language_id':
         return Gitemcategoryname_select_column.language_id;
       case r'name':
-        return Gitemcategoryname_select_column.name;
+        return Gitemcategoryname_select_column.Gname;
       default:
         throw ArgumentError.value(
             value, 'value', 'Unknown Gitemcategoryname_select_column value');
@@ -39525,7 +39525,7 @@ enum Gitemcategoryname_select_column {
         return r'item_category_id';
       case Gitemcategoryname_select_column.language_id:
         return r'language_id';
-      case Gitemcategoryname_select_column.name:
+      case Gitemcategoryname_select_column.Gname:
         return r'name';
     }
   }
@@ -42068,14 +42068,14 @@ class Gitemflingeffect_order_by {
 
 enum Gitemflingeffect_select_column {
   id,
-  name;
+  Gname;
 
   static Gitemflingeffect_select_column fromJson(String value) {
     switch (value) {
       case r'id':
         return Gitemflingeffect_select_column.id;
       case r'name':
-        return Gitemflingeffect_select_column.name;
+        return Gitemflingeffect_select_column.Gname;
       default:
         throw ArgumentError.value(
             value, 'value', 'Unknown Gitemflingeffect_select_column value');
@@ -42086,7 +42086,7 @@ enum Gitemflingeffect_select_column {
     switch (this) {
       case Gitemflingeffect_select_column.id:
         return r'id';
-      case Gitemflingeffect_select_column.name:
+      case Gitemflingeffect_select_column.Gname:
         return r'name';
     }
   }
@@ -44579,7 +44579,7 @@ enum Gitemname_select_column {
   id,
   item_id,
   language_id,
-  name;
+  Gname;
 
   static Gitemname_select_column fromJson(String value) {
     switch (value) {
@@ -44590,7 +44590,7 @@ enum Gitemname_select_column {
       case r'language_id':
         return Gitemname_select_column.language_id;
       case r'name':
-        return Gitemname_select_column.name;
+        return Gitemname_select_column.Gname;
       default:
         throw ArgumentError.value(
             value, 'value', 'Unknown Gitemname_select_column value');
@@ -44605,7 +44605,7 @@ enum Gitemname_select_column {
         return r'item_id';
       case Gitemname_select_column.language_id:
         return r'language_id';
-      case Gitemname_select_column.name:
+      case Gitemname_select_column.Gname:
         return r'name';
     }
   }
@@ -45106,14 +45106,14 @@ class Gitempocket_order_by {
 
 enum Gitempocket_select_column {
   id,
-  name;
+  Gname;
 
   static Gitempocket_select_column fromJson(String value) {
     switch (value) {
       case r'id':
         return Gitempocket_select_column.id;
       case r'name':
-        return Gitempocket_select_column.name;
+        return Gitempocket_select_column.Gname;
       default:
         throw ArgumentError.value(
             value, 'value', 'Unknown Gitempocket_select_column value');
@@ -45124,7 +45124,7 @@ enum Gitempocket_select_column {
     switch (this) {
       case Gitempocket_select_column.id:
         return r'id';
-      case Gitempocket_select_column.name:
+      case Gitempocket_select_column.Gname:
         return r'name';
     }
   }
@@ -45699,7 +45699,7 @@ enum Gitempocketname_select_column {
   id,
   item_pocket_id,
   language_id,
-  name;
+  Gname;
 
   static Gitempocketname_select_column fromJson(String value) {
     switch (value) {
@@ -45710,7 +45710,7 @@ enum Gitempocketname_select_column {
       case r'language_id':
         return Gitempocketname_select_column.language_id;
       case r'name':
-        return Gitempocketname_select_column.name;
+        return Gitempocketname_select_column.Gname;
       default:
         throw ArgumentError.value(
             value, 'value', 'Unknown Gitempocketname_select_column value');
@@ -45725,7 +45725,7 @@ enum Gitempocketname_select_column {
         return r'item_pocket_id';
       case Gitempocketname_select_column.language_id:
         return r'language_id';
-      case Gitempocketname_select_column.name:
+      case Gitempocketname_select_column.Gname:
         return r'name';
     }
   }
@@ -49537,7 +49537,7 @@ enum Glanguage_select_column {
   id,
   iso3166,
   iso639,
-  name,
+  Gname,
   official,
   order;
 
@@ -49550,7 +49550,7 @@ enum Glanguage_select_column {
       case r'iso639':
         return Glanguage_select_column.iso639;
       case r'name':
-        return Glanguage_select_column.name;
+        return Glanguage_select_column.Gname;
       case r'official':
         return Glanguage_select_column.official;
       case r'order':
@@ -49569,7 +49569,7 @@ enum Glanguage_select_column {
         return r'iso3166';
       case Glanguage_select_column.iso639:
         return r'iso639';
-      case Glanguage_select_column.name:
+      case Glanguage_select_column.Gname:
         return r'name';
       case Glanguage_select_column.official:
         return r'official';
@@ -50148,7 +50148,7 @@ enum Glanguagename_select_column {
   id,
   language_id,
   local_language_id,
-  name;
+  Gname;
 
   static Glanguagename_select_column fromJson(String value) {
     switch (value) {
@@ -50159,7 +50159,7 @@ enum Glanguagename_select_column {
       case r'local_language_id':
         return Glanguagename_select_column.local_language_id;
       case r'name':
-        return Glanguagename_select_column.name;
+        return Glanguagename_select_column.Gname;
       default:
         throw ArgumentError.value(
             value, 'value', 'Unknown Glanguagename_select_column value');
@@ -50174,7 +50174,7 @@ enum Glanguagename_select_column {
         return r'language_id';
       case Glanguagename_select_column.local_language_id:
         return r'local_language_id';
-      case Glanguagename_select_column.name:
+      case Glanguagename_select_column.Gname:
         return r'name';
     }
   }
@@ -51129,7 +51129,7 @@ class Glocation_order_by {
 
 enum Glocation_select_column {
   id,
-  name,
+  Gname,
   region_id;
 
   static Glocation_select_column fromJson(String value) {
@@ -51137,7 +51137,7 @@ enum Glocation_select_column {
       case r'id':
         return Glocation_select_column.id;
       case r'name':
-        return Glocation_select_column.name;
+        return Glocation_select_column.Gname;
       case r'region_id':
         return Glocation_select_column.region_id;
       default:
@@ -51150,7 +51150,7 @@ enum Glocation_select_column {
     switch (this) {
       case Glocation_select_column.id:
         return r'id';
-      case Glocation_select_column.name:
+      case Glocation_select_column.Gname:
         return r'name';
       case Glocation_select_column.region_id:
         return r'region_id';
@@ -52060,7 +52060,7 @@ enum Glocationarea_select_column {
   game_index,
   id,
   location_id,
-  name;
+  Gname;
 
   static Glocationarea_select_column fromJson(String value) {
     switch (value) {
@@ -52071,7 +52071,7 @@ enum Glocationarea_select_column {
       case r'location_id':
         return Glocationarea_select_column.location_id;
       case r'name':
-        return Glocationarea_select_column.name;
+        return Glocationarea_select_column.Gname;
       default:
         throw ArgumentError.value(
             value, 'value', 'Unknown Glocationarea_select_column value');
@@ -52086,7 +52086,7 @@ enum Glocationarea_select_column {
         return r'id';
       case Glocationarea_select_column.location_id:
         return r'location_id';
-      case Glocationarea_select_column.name:
+      case Glocationarea_select_column.Gname:
         return r'name';
     }
   }
@@ -54134,7 +54134,7 @@ enum Glocationareaname_select_column {
   id,
   language_id,
   location_area_id,
-  name;
+  Gname;
 
   static Glocationareaname_select_column fromJson(String value) {
     switch (value) {
@@ -54145,7 +54145,7 @@ enum Glocationareaname_select_column {
       case r'location_area_id':
         return Glocationareaname_select_column.location_area_id;
       case r'name':
-        return Glocationareaname_select_column.name;
+        return Glocationareaname_select_column.Gname;
       default:
         throw ArgumentError.value(
             value, 'value', 'Unknown Glocationareaname_select_column value');
@@ -54160,7 +54160,7 @@ enum Glocationareaname_select_column {
         return r'language_id';
       case Glocationareaname_select_column.location_area_id:
         return r'location_area_id';
-      case Glocationareaname_select_column.name:
+      case Glocationareaname_select_column.Gname:
         return r'name';
     }
   }
@@ -56056,7 +56056,7 @@ enum Glocationname_select_column {
   id,
   language_id,
   location_id,
-  name;
+  Gname;
 
   static Glocationname_select_column fromJson(String value) {
     switch (value) {
@@ -56067,7 +56067,7 @@ enum Glocationname_select_column {
       case r'location_id':
         return Glocationname_select_column.location_id;
       case r'name':
-        return Glocationname_select_column.name;
+        return Glocationname_select_column.Gname;
       default:
         throw ArgumentError.value(
             value, 'value', 'Unknown Glocationname_select_column value');
@@ -56082,7 +56082,7 @@ enum Glocationname_select_column {
         return r'language_id';
       case Glocationname_select_column.location_id:
         return r'location_id';
-      case Glocationname_select_column.name:
+      case Glocationname_select_column.Gname:
         return r'name';
     }
   }
@@ -59443,7 +59443,7 @@ enum Gmove_select_column {
   move_effect_chance,
   move_effect_id,
   move_target_id,
-  name,
+  Gname,
   power,
   pp,
   priority,
@@ -59471,7 +59471,7 @@ enum Gmove_select_column {
       case r'move_target_id':
         return Gmove_select_column.move_target_id;
       case r'name':
-        return Gmove_select_column.name;
+        return Gmove_select_column.Gname;
       case r'power':
         return Gmove_select_column.power;
       case r'pp':
@@ -59508,7 +59508,7 @@ enum Gmove_select_column {
         return r'move_effect_id';
       case Gmove_select_column.move_target_id:
         return r'move_target_id';
-      case Gmove_select_column.name:
+      case Gmove_select_column.Gname:
         return r'name';
       case Gmove_select_column.power:
         return r'power';
@@ -60842,14 +60842,14 @@ class Gmoveattribute_order_by {
 
 enum Gmoveattribute_select_column {
   id,
-  name;
+  Gname;
 
   static Gmoveattribute_select_column fromJson(String value) {
     switch (value) {
       case r'id':
         return Gmoveattribute_select_column.id;
       case r'name':
-        return Gmoveattribute_select_column.name;
+        return Gmoveattribute_select_column.Gname;
       default:
         throw ArgumentError.value(
             value, 'value', 'Unknown Gmoveattribute_select_column value');
@@ -60860,7 +60860,7 @@ enum Gmoveattribute_select_column {
     switch (this) {
       case Gmoveattribute_select_column.id:
         return r'id';
-      case Gmoveattribute_select_column.name:
+      case Gmoveattribute_select_column.Gname:
         return r'name';
     }
   }
@@ -63237,7 +63237,7 @@ enum Gmoveattributename_select_column {
   id,
   language_id,
   move_attribute_id,
-  name;
+  Gname;
 
   static Gmoveattributename_select_column fromJson(String value) {
     switch (value) {
@@ -63248,7 +63248,7 @@ enum Gmoveattributename_select_column {
       case r'move_attribute_id':
         return Gmoveattributename_select_column.move_attribute_id;
       case r'name':
-        return Gmoveattributename_select_column.name;
+        return Gmoveattributename_select_column.Gname;
       default:
         throw ArgumentError.value(
             value, 'value', 'Unknown Gmoveattributename_select_column value');
@@ -63263,7 +63263,7 @@ enum Gmoveattributename_select_column {
         return r'language_id';
       case Gmoveattributename_select_column.move_attribute_id:
         return r'move_attribute_id';
-      case Gmoveattributename_select_column.name:
+      case Gmoveattributename_select_column.Gname:
         return r'name';
     }
   }
@@ -63784,14 +63784,14 @@ class Gmovebattlestyle_order_by {
 
 enum Gmovebattlestyle_select_column {
   id,
-  name;
+  Gname;
 
   static Gmovebattlestyle_select_column fromJson(String value) {
     switch (value) {
       case r'id':
         return Gmovebattlestyle_select_column.id;
       case r'name':
-        return Gmovebattlestyle_select_column.name;
+        return Gmovebattlestyle_select_column.Gname;
       default:
         throw ArgumentError.value(
             value, 'value', 'Unknown Gmovebattlestyle_select_column value');
@@ -63802,7 +63802,7 @@ enum Gmovebattlestyle_select_column {
     switch (this) {
       case Gmovebattlestyle_select_column.id:
         return r'id';
-      case Gmovebattlestyle_select_column.name:
+      case Gmovebattlestyle_select_column.Gname:
         return r'name';
     }
   }
@@ -64380,7 +64380,7 @@ enum Gmovebattlestylename_select_column {
   id,
   language_id,
   move_battle_style_id,
-  name;
+  Gname;
 
   static Gmovebattlestylename_select_column fromJson(String value) {
     switch (value) {
@@ -64391,7 +64391,7 @@ enum Gmovebattlestylename_select_column {
       case r'move_battle_style_id':
         return Gmovebattlestylename_select_column.move_battle_style_id;
       case r'name':
-        return Gmovebattlestylename_select_column.name;
+        return Gmovebattlestylename_select_column.Gname;
       default:
         throw ArgumentError.value(
             value, 'value', 'Unknown Gmovebattlestylename_select_column value');
@@ -64406,7 +64406,7 @@ enum Gmovebattlestylename_select_column {
         return r'language_id';
       case Gmovebattlestylename_select_column.move_battle_style_id:
         return r'move_battle_style_id';
-      case Gmovebattlestylename_select_column.name:
+      case Gmovebattlestylename_select_column.Gname:
         return r'name';
     }
   }
@@ -66685,14 +66685,14 @@ class Gmovedamageclass_order_by {
 
 enum Gmovedamageclass_select_column {
   id,
-  name;
+  Gname;
 
   static Gmovedamageclass_select_column fromJson(String value) {
     switch (value) {
       case r'id':
         return Gmovedamageclass_select_column.id;
       case r'name':
-        return Gmovedamageclass_select_column.name;
+        return Gmovedamageclass_select_column.Gname;
       default:
         throw ArgumentError.value(
             value, 'value', 'Unknown Gmovedamageclass_select_column value');
@@ -66703,7 +66703,7 @@ enum Gmovedamageclass_select_column {
     switch (this) {
       case Gmovedamageclass_select_column.id:
         return r'id';
-      case Gmovedamageclass_select_column.name:
+      case Gmovedamageclass_select_column.Gname:
         return r'name';
     }
   }
@@ -68209,7 +68209,7 @@ enum Gmovedamageclassname_select_column {
   id,
   language_id,
   move_damage_class_id,
-  name;
+  Gname;
 
   static Gmovedamageclassname_select_column fromJson(String value) {
     switch (value) {
@@ -68220,7 +68220,7 @@ enum Gmovedamageclassname_select_column {
       case r'move_damage_class_id':
         return Gmovedamageclassname_select_column.move_damage_class_id;
       case r'name':
-        return Gmovedamageclassname_select_column.name;
+        return Gmovedamageclassname_select_column.Gname;
       default:
         throw ArgumentError.value(
             value, 'value', 'Unknown Gmovedamageclassname_select_column value');
@@ -68235,7 +68235,7 @@ enum Gmovedamageclassname_select_column {
         return r'language_id';
       case Gmovedamageclassname_select_column.move_damage_class_id:
         return r'move_damage_class_id';
-      case Gmovedamageclassname_select_column.name:
+      case Gmovedamageclassname_select_column.Gname:
         return r'name';
     }
   }
@@ -72973,14 +72973,14 @@ class Gmovelearnmethod_order_by {
 
 enum Gmovelearnmethod_select_column {
   id,
-  name;
+  Gname;
 
   static Gmovelearnmethod_select_column fromJson(String value) {
     switch (value) {
       case r'id':
         return Gmovelearnmethod_select_column.id;
       case r'name':
-        return Gmovelearnmethod_select_column.name;
+        return Gmovelearnmethod_select_column.Gname;
       default:
         throw ArgumentError.value(
             value, 'value', 'Unknown Gmovelearnmethod_select_column value');
@@ -72991,7 +72991,7 @@ enum Gmovelearnmethod_select_column {
     switch (this) {
       case Gmovelearnmethod_select_column.id:
         return r'id';
-      case Gmovelearnmethod_select_column.name:
+      case Gmovelearnmethod_select_column.Gname:
         return r'name';
     }
   }
@@ -74497,7 +74497,7 @@ enum Gmovelearnmethodname_select_column {
   id,
   language_id,
   move_learn_method_id,
-  name;
+  Gname;
 
   static Gmovelearnmethodname_select_column fromJson(String value) {
     switch (value) {
@@ -74508,7 +74508,7 @@ enum Gmovelearnmethodname_select_column {
       case r'move_learn_method_id':
         return Gmovelearnmethodname_select_column.move_learn_method_id;
       case r'name':
-        return Gmovelearnmethodname_select_column.name;
+        return Gmovelearnmethodname_select_column.Gname;
       default:
         throw ArgumentError.value(
             value, 'value', 'Unknown Gmovelearnmethodname_select_column value');
@@ -74523,7 +74523,7 @@ enum Gmovelearnmethodname_select_column {
         return r'language_id';
       case Gmovelearnmethodname_select_column.move_learn_method_id:
         return r'move_learn_method_id';
-      case Gmovelearnmethodname_select_column.name:
+      case Gmovelearnmethodname_select_column.Gname:
         return r'name';
     }
   }
@@ -77305,14 +77305,14 @@ class Gmovemetaailment_order_by {
 
 enum Gmovemetaailment_select_column {
   id,
-  name;
+  Gname;
 
   static Gmovemetaailment_select_column fromJson(String value) {
     switch (value) {
       case r'id':
         return Gmovemetaailment_select_column.id;
       case r'name':
-        return Gmovemetaailment_select_column.name;
+        return Gmovemetaailment_select_column.Gname;
       default:
         throw ArgumentError.value(
             value, 'value', 'Unknown Gmovemetaailment_select_column value');
@@ -77323,7 +77323,7 @@ enum Gmovemetaailment_select_column {
     switch (this) {
       case Gmovemetaailment_select_column.id:
         return r'id';
-      case Gmovemetaailment_select_column.name:
+      case Gmovemetaailment_select_column.Gname:
         return r'name';
     }
   }
@@ -77901,7 +77901,7 @@ enum Gmovemetaailmentname_select_column {
   id,
   language_id,
   move_meta_ailment_id,
-  name;
+  Gname;
 
   static Gmovemetaailmentname_select_column fromJson(String value) {
     switch (value) {
@@ -77912,7 +77912,7 @@ enum Gmovemetaailmentname_select_column {
       case r'move_meta_ailment_id':
         return Gmovemetaailmentname_select_column.move_meta_ailment_id;
       case r'name':
-        return Gmovemetaailmentname_select_column.name;
+        return Gmovemetaailmentname_select_column.Gname;
       default:
         throw ArgumentError.value(
             value, 'value', 'Unknown Gmovemetaailmentname_select_column value');
@@ -77927,7 +77927,7 @@ enum Gmovemetaailmentname_select_column {
         return r'language_id';
       case Gmovemetaailmentname_select_column.move_meta_ailment_id:
         return r'move_meta_ailment_id';
-      case Gmovemetaailmentname_select_column.name:
+      case Gmovemetaailmentname_select_column.Gname:
         return r'name';
     }
   }
@@ -78443,14 +78443,14 @@ class Gmovemetacategory_order_by {
 
 enum Gmovemetacategory_select_column {
   id,
-  name;
+  Gname;
 
   static Gmovemetacategory_select_column fromJson(String value) {
     switch (value) {
       case r'id':
         return Gmovemetacategory_select_column.id;
       case r'name':
-        return Gmovemetacategory_select_column.name;
+        return Gmovemetacategory_select_column.Gname;
       default:
         throw ArgumentError.value(
             value, 'value', 'Unknown Gmovemetacategory_select_column value');
@@ -78461,7 +78461,7 @@ enum Gmovemetacategory_select_column {
     switch (this) {
       case Gmovemetacategory_select_column.id:
         return r'id';
-      case Gmovemetacategory_select_column.name:
+      case Gmovemetacategory_select_column.Gname:
         return r'name';
     }
   }
@@ -80956,7 +80956,7 @@ enum Gmovename_select_column {
   id,
   language_id,
   move_id,
-  name;
+  Gname;
 
   static Gmovename_select_column fromJson(String value) {
     switch (value) {
@@ -80967,7 +80967,7 @@ enum Gmovename_select_column {
       case r'move_id':
         return Gmovename_select_column.move_id;
       case r'name':
-        return Gmovename_select_column.name;
+        return Gmovename_select_column.Gname;
       default:
         throw ArgumentError.value(
             value, 'value', 'Unknown Gmovename_select_column value');
@@ -80982,7 +80982,7 @@ enum Gmovename_select_column {
         return r'language_id';
       case Gmovename_select_column.move_id:
         return r'move_id';
-      case Gmovename_select_column.name:
+      case Gmovename_select_column.Gname:
         return r'name';
     }
   }
@@ -81524,14 +81524,14 @@ class Gmovetarget_order_by {
 
 enum Gmovetarget_select_column {
   id,
-  name;
+  Gname;
 
   static Gmovetarget_select_column fromJson(String value) {
     switch (value) {
       case r'id':
         return Gmovetarget_select_column.id;
       case r'name':
-        return Gmovetarget_select_column.name;
+        return Gmovetarget_select_column.Gname;
       default:
         throw ArgumentError.value(
             value, 'value', 'Unknown Gmovetarget_select_column value');
@@ -81542,7 +81542,7 @@ enum Gmovetarget_select_column {
     switch (this) {
       case Gmovetarget_select_column.id:
         return r'id';
-      case Gmovetarget_select_column.name:
+      case Gmovetarget_select_column.Gname:
         return r'name';
     }
   }
@@ -83043,7 +83043,7 @@ enum Gmovetargetname_select_column {
   id,
   language_id,
   move_target_id,
-  name;
+  Gname;
 
   static Gmovetargetname_select_column fromJson(String value) {
     switch (value) {
@@ -83054,7 +83054,7 @@ enum Gmovetargetname_select_column {
       case r'move_target_id':
         return Gmovetargetname_select_column.move_target_id;
       case r'name':
-        return Gmovetargetname_select_column.name;
+        return Gmovetargetname_select_column.Gname;
       default:
         throw ArgumentError.value(
             value, 'value', 'Unknown Gmovetargetname_select_column value');
@@ -83069,7 +83069,7 @@ enum Gmovetargetname_select_column {
         return r'language_id';
       case Gmovetargetname_select_column.move_target_id:
         return r'move_target_id';
-      case Gmovetargetname_select_column.name:
+      case Gmovetargetname_select_column.Gname:
         return r'name';
     }
   }
@@ -84278,7 +84278,7 @@ enum Gnature_select_column {
   id,
   increased_stat_id,
   likes_flavor_id,
-  name;
+  Gname;
 
   static Gnature_select_column fromJson(String value) {
     switch (value) {
@@ -84295,7 +84295,7 @@ enum Gnature_select_column {
       case r'likes_flavor_id':
         return Gnature_select_column.likes_flavor_id;
       case r'name':
-        return Gnature_select_column.name;
+        return Gnature_select_column.Gname;
       default:
         throw ArgumentError.value(
             value, 'value', 'Unknown Gnature_select_column value');
@@ -84316,7 +84316,7 @@ enum Gnature_select_column {
         return r'increased_stat_id';
       case Gnature_select_column.likes_flavor_id:
         return r'likes_flavor_id';
-      case Gnature_select_column.name:
+      case Gnature_select_column.Gname:
         return r'name';
     }
   }
@@ -86542,7 +86542,7 @@ class Gnaturename_order_by {
 enum Gnaturename_select_column {
   id,
   language_id,
-  name,
+  Gname,
   nature_id;
 
   static Gnaturename_select_column fromJson(String value) {
@@ -86552,7 +86552,7 @@ enum Gnaturename_select_column {
       case r'language_id':
         return Gnaturename_select_column.language_id;
       case r'name':
-        return Gnaturename_select_column.name;
+        return Gnaturename_select_column.Gname;
       case r'nature_id':
         return Gnaturename_select_column.nature_id;
       default:
@@ -86567,7 +86567,7 @@ enum Gnaturename_select_column {
         return r'id';
       case Gnaturename_select_column.language_id:
         return r'language_id';
-      case Gnaturename_select_column.name:
+      case Gnaturename_select_column.Gname:
         return r'name';
       case Gnaturename_select_column.nature_id:
         return r'nature_id';
@@ -89235,14 +89235,14 @@ class Gpalparkarea_order_by {
 
 enum Gpalparkarea_select_column {
   id,
-  name;
+  Gname;
 
   static Gpalparkarea_select_column fromJson(String value) {
     switch (value) {
       case r'id':
         return Gpalparkarea_select_column.id;
       case r'name':
-        return Gpalparkarea_select_column.name;
+        return Gpalparkarea_select_column.Gname;
       default:
         throw ArgumentError.value(
             value, 'value', 'Unknown Gpalparkarea_select_column value');
@@ -89253,7 +89253,7 @@ enum Gpalparkarea_select_column {
     switch (this) {
       case Gpalparkarea_select_column.id:
         return r'id';
-      case Gpalparkarea_select_column.name:
+      case Gpalparkarea_select_column.Gname:
         return r'name';
     }
   }
@@ -89827,7 +89827,7 @@ class Gpalparkareaname_order_by {
 enum Gpalparkareaname_select_column {
   id,
   language_id,
-  name,
+  Gname,
   pal_park_area_id;
 
   static Gpalparkareaname_select_column fromJson(String value) {
@@ -89837,7 +89837,7 @@ enum Gpalparkareaname_select_column {
       case r'language_id':
         return Gpalparkareaname_select_column.language_id;
       case r'name':
-        return Gpalparkareaname_select_column.name;
+        return Gpalparkareaname_select_column.Gname;
       case r'pal_park_area_id':
         return Gpalparkareaname_select_column.pal_park_area_id;
       default:
@@ -89852,7 +89852,7 @@ enum Gpalparkareaname_select_column {
         return r'id';
       case Gpalparkareaname_select_column.language_id:
         return r'language_id';
-      case Gpalparkareaname_select_column.name:
+      case Gpalparkareaname_select_column.Gname:
         return r'name';
       case Gpalparkareaname_select_column.pal_park_area_id:
         return r'pal_park_area_id';
@@ -90372,14 +90372,14 @@ class Gpokeathlonstat_order_by {
 
 enum Gpokeathlonstat_select_column {
   id,
-  name;
+  Gname;
 
   static Gpokeathlonstat_select_column fromJson(String value) {
     switch (value) {
       case r'id':
         return Gpokeathlonstat_select_column.id;
       case r'name':
-        return Gpokeathlonstat_select_column.name;
+        return Gpokeathlonstat_select_column.Gname;
       default:
         throw ArgumentError.value(
             value, 'value', 'Unknown Gpokeathlonstat_select_column value');
@@ -90390,7 +90390,7 @@ enum Gpokeathlonstat_select_column {
     switch (this) {
       case Gpokeathlonstat_select_column.id:
         return r'id';
-      case Gpokeathlonstat_select_column.name:
+      case Gpokeathlonstat_select_column.Gname:
         return r'name';
     }
   }
@@ -90964,7 +90964,7 @@ class Gpokeathlonstatname_order_by {
 enum Gpokeathlonstatname_select_column {
   id,
   language_id,
-  name,
+  Gname,
   pokeathlon_stat_id;
 
   static Gpokeathlonstatname_select_column fromJson(String value) {
@@ -90974,7 +90974,7 @@ enum Gpokeathlonstatname_select_column {
       case r'language_id':
         return Gpokeathlonstatname_select_column.language_id;
       case r'name':
-        return Gpokeathlonstatname_select_column.name;
+        return Gpokeathlonstatname_select_column.Gname;
       case r'pokeathlon_stat_id':
         return Gpokeathlonstatname_select_column.pokeathlon_stat_id;
       default:
@@ -90989,7 +90989,7 @@ enum Gpokeathlonstatname_select_column {
         return r'id';
       case Gpokeathlonstatname_select_column.language_id:
         return r'language_id';
-      case Gpokeathlonstatname_select_column.name:
+      case Gpokeathlonstatname_select_column.Gname:
         return r'name';
       case Gpokeathlonstatname_select_column.pokeathlon_stat_id:
         return r'pokeathlon_stat_id';
@@ -92103,7 +92103,7 @@ class Gpokedex_order_by {
 enum Gpokedex_select_column {
   id,
   is_main_series,
-  name,
+  Gname,
   region_id;
 
   static Gpokedex_select_column fromJson(String value) {
@@ -92113,7 +92113,7 @@ enum Gpokedex_select_column {
       case r'is_main_series':
         return Gpokedex_select_column.is_main_series;
       case r'name':
-        return Gpokedex_select_column.name;
+        return Gpokedex_select_column.Gname;
       case r'region_id':
         return Gpokedex_select_column.region_id;
       default:
@@ -92128,7 +92128,7 @@ enum Gpokedex_select_column {
         return r'id';
       case Gpokedex_select_column.is_main_series:
         return r'is_main_series';
-      case Gpokedex_select_column.name:
+      case Gpokedex_select_column.Gname:
         return r'name';
       case Gpokedex_select_column.region_id:
         return r'region_id';
@@ -93917,7 +93917,7 @@ class Gpokedexname_order_by {
 enum Gpokedexname_select_column {
   id,
   language_id,
-  name,
+  Gname,
   pokedex_id;
 
   static Gpokedexname_select_column fromJson(String value) {
@@ -93927,7 +93927,7 @@ enum Gpokedexname_select_column {
       case r'language_id':
         return Gpokedexname_select_column.language_id;
       case r'name':
-        return Gpokedexname_select_column.name;
+        return Gpokedexname_select_column.Gname;
       case r'pokedex_id':
         return Gpokedexname_select_column.pokedex_id;
       default:
@@ -93942,7 +93942,7 @@ enum Gpokedexname_select_column {
         return r'id';
       case Gpokedexname_select_column.language_id:
         return r'language_id';
-      case Gpokedexname_select_column.name:
+      case Gpokedexname_select_column.Gname:
         return r'name';
       case Gpokedexname_select_column.pokedex_id:
         return r'pokedex_id';
@@ -96415,7 +96415,7 @@ enum Gpokemon_select_column {
   height,
   id,
   is_default,
-  name,
+  Gname,
   order,
   pokemon_species_id,
   weight;
@@ -96431,7 +96431,7 @@ enum Gpokemon_select_column {
       case r'is_default':
         return Gpokemon_select_column.is_default;
       case r'name':
-        return Gpokemon_select_column.name;
+        return Gpokemon_select_column.Gname;
       case r'order':
         return Gpokemon_select_column.order;
       case r'pokemon_species_id':
@@ -96454,7 +96454,7 @@ enum Gpokemon_select_column {
         return r'id';
       case Gpokemon_select_column.is_default:
         return r'is_default';
-      case Gpokemon_select_column.name:
+      case Gpokemon_select_column.Gname:
         return r'name';
       case Gpokemon_select_column.order:
         return r'order';
@@ -99771,14 +99771,14 @@ class Gpokemoncolor_order_by {
 
 enum Gpokemoncolor_select_column {
   id,
-  name;
+  Gname;
 
   static Gpokemoncolor_select_column fromJson(String value) {
     switch (value) {
       case r'id':
         return Gpokemoncolor_select_column.id;
       case r'name':
-        return Gpokemoncolor_select_column.name;
+        return Gpokemoncolor_select_column.Gname;
       default:
         throw ArgumentError.value(
             value, 'value', 'Unknown Gpokemoncolor_select_column value');
@@ -99789,7 +99789,7 @@ enum Gpokemoncolor_select_column {
     switch (this) {
       case Gpokemoncolor_select_column.id:
         return r'id';
-      case Gpokemoncolor_select_column.name:
+      case Gpokemoncolor_select_column.Gname:
         return r'name';
     }
   }
@@ -100363,7 +100363,7 @@ class Gpokemoncolorname_order_by {
 enum Gpokemoncolorname_select_column {
   id,
   language_id,
-  name,
+  Gname,
   pokemon_color_id;
 
   static Gpokemoncolorname_select_column fromJson(String value) {
@@ -100373,7 +100373,7 @@ enum Gpokemoncolorname_select_column {
       case r'language_id':
         return Gpokemoncolorname_select_column.language_id;
       case r'name':
-        return Gpokemoncolorname_select_column.name;
+        return Gpokemoncolorname_select_column.Gname;
       case r'pokemon_color_id':
         return Gpokemoncolorname_select_column.pokemon_color_id;
       default:
@@ -100388,7 +100388,7 @@ enum Gpokemoncolorname_select_column {
         return r'id';
       case Gpokemoncolorname_select_column.language_id:
         return r'language_id';
-      case Gpokemoncolorname_select_column.name:
+      case Gpokemoncolorname_select_column.Gname:
         return r'name';
       case Gpokemoncolorname_select_column.pokemon_color_id:
         return r'pokemon_color_id';
@@ -107827,7 +107827,7 @@ enum Gpokemonform_select_column {
   is_battle_only,
   is_default,
   is_mega,
-  name,
+  Gname,
   order,
   pokemon_id,
   version_group_id;
@@ -107847,7 +107847,7 @@ enum Gpokemonform_select_column {
       case r'is_mega':
         return Gpokemonform_select_column.is_mega;
       case r'name':
-        return Gpokemonform_select_column.name;
+        return Gpokemonform_select_column.Gname;
       case r'order':
         return Gpokemonform_select_column.order;
       case r'pokemon_id':
@@ -107874,7 +107874,7 @@ enum Gpokemonform_select_column {
         return r'is_default';
       case Gpokemonform_select_column.is_mega:
         return r'is_mega';
-      case Gpokemonform_select_column.name:
+      case Gpokemonform_select_column.Gname:
         return r'name';
       case Gpokemonform_select_column.order:
         return r'order';
@@ -110033,7 +110033,7 @@ class Gpokemonformname_order_by {
 enum Gpokemonformname_select_column {
   id,
   language_id,
-  name,
+  Gname,
   pokemon_form_id,
   pokemon_name;
 
@@ -110044,7 +110044,7 @@ enum Gpokemonformname_select_column {
       case r'language_id':
         return Gpokemonformname_select_column.language_id;
       case r'name':
-        return Gpokemonformname_select_column.name;
+        return Gpokemonformname_select_column.Gname;
       case r'pokemon_form_id':
         return Gpokemonformname_select_column.pokemon_form_id;
       case r'pokemon_name':
@@ -110061,7 +110061,7 @@ enum Gpokemonformname_select_column {
         return r'id';
       case Gpokemonformname_select_column.language_id:
         return r'language_id';
-      case Gpokemonformname_select_column.name:
+      case Gpokemonformname_select_column.Gname:
         return r'name';
       case Gpokemonformname_select_column.pokemon_form_id:
         return r'pokemon_form_id';
@@ -113330,14 +113330,14 @@ class Gpokemonhabitat_order_by {
 
 enum Gpokemonhabitat_select_column {
   id,
-  name;
+  Gname;
 
   static Gpokemonhabitat_select_column fromJson(String value) {
     switch (value) {
       case r'id':
         return Gpokemonhabitat_select_column.id;
       case r'name':
-        return Gpokemonhabitat_select_column.name;
+        return Gpokemonhabitat_select_column.Gname;
       default:
         throw ArgumentError.value(
             value, 'value', 'Unknown Gpokemonhabitat_select_column value');
@@ -113348,7 +113348,7 @@ enum Gpokemonhabitat_select_column {
     switch (this) {
       case Gpokemonhabitat_select_column.id:
         return r'id';
-      case Gpokemonhabitat_select_column.name:
+      case Gpokemonhabitat_select_column.Gname:
         return r'name';
     }
   }
@@ -113922,7 +113922,7 @@ class Gpokemonhabitatname_order_by {
 enum Gpokemonhabitatname_select_column {
   id,
   language_id,
-  name,
+  Gname,
   pokemon_habitat_id;
 
   static Gpokemonhabitatname_select_column fromJson(String value) {
@@ -113932,7 +113932,7 @@ enum Gpokemonhabitatname_select_column {
       case r'language_id':
         return Gpokemonhabitatname_select_column.language_id;
       case r'name':
-        return Gpokemonhabitatname_select_column.name;
+        return Gpokemonhabitatname_select_column.Gname;
       case r'pokemon_habitat_id':
         return Gpokemonhabitatname_select_column.pokemon_habitat_id;
       default:
@@ -113947,7 +113947,7 @@ enum Gpokemonhabitatname_select_column {
         return r'id';
       case Gpokemonhabitatname_select_column.language_id:
         return r'language_id';
-      case Gpokemonhabitatname_select_column.name:
+      case Gpokemonhabitatname_select_column.Gname:
         return r'name';
       case Gpokemonhabitatname_select_column.pokemon_habitat_id:
         return r'pokemon_habitat_id';
@@ -117138,14 +117138,14 @@ class Gpokemonshape_order_by {
 
 enum Gpokemonshape_select_column {
   id,
-  name;
+  Gname;
 
   static Gpokemonshape_select_column fromJson(String value) {
     switch (value) {
       case r'id':
         return Gpokemonshape_select_column.id;
       case r'name':
-        return Gpokemonshape_select_column.name;
+        return Gpokemonshape_select_column.Gname;
       default:
         throw ArgumentError.value(
             value, 'value', 'Unknown Gpokemonshape_select_column value');
@@ -117156,7 +117156,7 @@ enum Gpokemonshape_select_column {
     switch (this) {
       case Gpokemonshape_select_column.id:
         return r'id';
-      case Gpokemonshape_select_column.name:
+      case Gpokemonshape_select_column.Gname:
         return r'name';
     }
   }
@@ -117772,7 +117772,7 @@ enum Gpokemonshapename_select_column {
   awesome_name,
   id,
   language_id,
-  name,
+  Gname,
   pokemon_shape_id;
 
   static Gpokemonshapename_select_column fromJson(String value) {
@@ -117784,7 +117784,7 @@ enum Gpokemonshapename_select_column {
       case r'language_id':
         return Gpokemonshapename_select_column.language_id;
       case r'name':
-        return Gpokemonshapename_select_column.name;
+        return Gpokemonshapename_select_column.Gname;
       case r'pokemon_shape_id':
         return Gpokemonshapename_select_column.pokemon_shape_id;
       default:
@@ -117801,7 +117801,7 @@ enum Gpokemonshapename_select_column {
         return r'id';
       case Gpokemonshapename_select_column.language_id:
         return r'language_id';
-      case Gpokemonshapename_select_column.name:
+      case Gpokemonshapename_select_column.Gname:
         return r'name';
       case Gpokemonshapename_select_column.pokemon_shape_id:
         return r'pokemon_shape_id';
@@ -119996,7 +119996,7 @@ enum Gpokemonspecies_select_column {
   is_baby,
   is_legendary,
   is_mythical,
-  name,
+  Gname,
   order,
   pokemon_color_id,
   pokemon_habitat_id,
@@ -120033,7 +120033,7 @@ enum Gpokemonspecies_select_column {
       case r'is_mythical':
         return Gpokemonspecies_select_column.is_mythical;
       case r'name':
-        return Gpokemonspecies_select_column.name;
+        return Gpokemonspecies_select_column.Gname;
       case r'order':
         return Gpokemonspecies_select_column.order;
       case r'pokemon_color_id':
@@ -120078,7 +120078,7 @@ enum Gpokemonspecies_select_column {
         return r'is_legendary';
       case Gpokemonspecies_select_column.is_mythical:
         return r'is_mythical';
-      case Gpokemonspecies_select_column.name:
+      case Gpokemonspecies_select_column.Gname:
         return r'name';
       case Gpokemonspecies_select_column.order:
         return r'order';
@@ -123836,7 +123836,7 @@ enum Gpokemonspeciesname_select_column {
   genus,
   id,
   language_id,
-  name,
+  Gname,
   pokemon_species_id;
 
   static Gpokemonspeciesname_select_column fromJson(String value) {
@@ -123848,7 +123848,7 @@ enum Gpokemonspeciesname_select_column {
       case r'language_id':
         return Gpokemonspeciesname_select_column.language_id;
       case r'name':
-        return Gpokemonspeciesname_select_column.name;
+        return Gpokemonspeciesname_select_column.Gname;
       case r'pokemon_species_id':
         return Gpokemonspeciesname_select_column.pokemon_species_id;
       default:
@@ -123865,7 +123865,7 @@ enum Gpokemonspeciesname_select_column {
         return r'id';
       case Gpokemonspeciesname_select_column.language_id:
         return r'language_id';
-      case Gpokemonspeciesname_select_column.name:
+      case Gpokemonspeciesname_select_column.Gname:
         return r'name';
       case Gpokemonspeciesname_select_column.pokemon_species_id:
         return r'pokemon_species_id';
@@ -128507,14 +128507,14 @@ class Gregion_order_by {
 
 enum Gregion_select_column {
   id,
-  name;
+  Gname;
 
   static Gregion_select_column fromJson(String value) {
     switch (value) {
       case r'id':
         return Gregion_select_column.id;
       case r'name':
-        return Gregion_select_column.name;
+        return Gregion_select_column.Gname;
       default:
         throw ArgumentError.value(
             value, 'value', 'Unknown Gregion_select_column value');
@@ -128525,7 +128525,7 @@ enum Gregion_select_column {
     switch (this) {
       case Gregion_select_column.id:
         return r'id';
-      case Gregion_select_column.name:
+      case Gregion_select_column.Gname:
         return r'name';
     }
   }
@@ -129094,7 +129094,7 @@ class Gregionname_order_by {
 enum Gregionname_select_column {
   id,
   language_id,
-  name,
+  Gname,
   region_id;
 
   static Gregionname_select_column fromJson(String value) {
@@ -129104,7 +129104,7 @@ enum Gregionname_select_column {
       case r'language_id':
         return Gregionname_select_column.language_id;
       case r'name':
-        return Gregionname_select_column.name;
+        return Gregionname_select_column.Gname;
       case r'region_id':
         return Gregionname_select_column.region_id;
       default:
@@ -129119,7 +129119,7 @@ enum Gregionname_select_column {
         return r'id';
       case Gregionname_select_column.language_id:
         return r'language_id';
-      case Gregionname_select_column.name:
+      case Gregionname_select_column.Gname:
         return r'name';
       case Gregionname_select_column.region_id:
         return r'region_id';
@@ -130342,7 +130342,7 @@ enum Gstat_select_column {
   id,
   is_battle_only,
   move_damage_class_id,
-  name;
+  Gname;
 
   static Gstat_select_column fromJson(String value) {
     switch (value) {
@@ -130355,7 +130355,7 @@ enum Gstat_select_column {
       case r'move_damage_class_id':
         return Gstat_select_column.move_damage_class_id;
       case r'name':
-        return Gstat_select_column.name;
+        return Gstat_select_column.Gname;
       default:
         throw ArgumentError.value(
             value, 'value', 'Unknown Gstat_select_column value');
@@ -130372,7 +130372,7 @@ enum Gstat_select_column {
         return r'is_battle_only';
       case Gstat_select_column.move_damage_class_id:
         return r'move_damage_class_id';
-      case Gstat_select_column.name:
+      case Gstat_select_column.Gname:
         return r'name';
     }
   }
@@ -131303,7 +131303,7 @@ class Gstatname_order_by {
 enum Gstatname_select_column {
   id,
   language_id,
-  name,
+  Gname,
   stat_id;
 
   static Gstatname_select_column fromJson(String value) {
@@ -131313,7 +131313,7 @@ enum Gstatname_select_column {
       case r'language_id':
         return Gstatname_select_column.language_id;
       case r'name':
-        return Gstatname_select_column.name;
+        return Gstatname_select_column.Gname;
       case r'stat_id':
         return Gstatname_select_column.stat_id;
       default:
@@ -131328,7 +131328,7 @@ enum Gstatname_select_column {
         return r'id';
       case Gstatname_select_column.language_id:
         return r'language_id';
-      case Gstatname_select_column.name:
+      case Gstatname_select_column.Gname:
         return r'name';
       case Gstatname_select_column.stat_id:
         return r'stat_id';
@@ -134927,7 +134927,7 @@ enum Gtype_select_column {
   generation_id,
   id,
   move_damage_class_id,
-  name;
+  Gname;
 
   static Gtype_select_column fromJson(String value) {
     switch (value) {
@@ -134938,7 +134938,7 @@ enum Gtype_select_column {
       case r'move_damage_class_id':
         return Gtype_select_column.move_damage_class_id;
       case r'name':
-        return Gtype_select_column.name;
+        return Gtype_select_column.Gname;
       default:
         throw ArgumentError.value(
             value, 'value', 'Unknown Gtype_select_column value');
@@ -134953,7 +134953,7 @@ enum Gtype_select_column {
         return r'id';
       case Gtype_select_column.move_damage_class_id:
         return r'move_damage_class_id';
-      case Gtype_select_column.name:
+      case Gtype_select_column.Gname:
         return r'name';
     }
   }
@@ -138974,7 +138974,7 @@ class Gtypename_order_by {
 enum Gtypename_select_column {
   id,
   language_id,
-  name,
+  Gname,
   type_id;
 
   static Gtypename_select_column fromJson(String value) {
@@ -138984,7 +138984,7 @@ enum Gtypename_select_column {
       case r'language_id':
         return Gtypename_select_column.language_id;
       case r'name':
-        return Gtypename_select_column.name;
+        return Gtypename_select_column.Gname;
       case r'type_id':
         return Gtypename_select_column.type_id;
       default:
@@ -138999,7 +138999,7 @@ enum Gtypename_select_column {
         return r'id';
       case Gtypename_select_column.language_id:
         return r'language_id';
-      case Gtypename_select_column.name:
+      case Gtypename_select_column.Gname:
         return r'name';
       case Gtypename_select_column.type_id:
         return r'type_id';
@@ -140040,7 +140040,7 @@ class Gversion_order_by {
 
 enum Gversion_select_column {
   id,
-  name,
+  Gname,
   version_group_id;
 
   static Gversion_select_column fromJson(String value) {
@@ -140048,7 +140048,7 @@ enum Gversion_select_column {
       case r'id':
         return Gversion_select_column.id;
       case r'name':
-        return Gversion_select_column.name;
+        return Gversion_select_column.Gname;
       case r'version_group_id':
         return Gversion_select_column.version_group_id;
       default:
@@ -140061,7 +140061,7 @@ enum Gversion_select_column {
     switch (this) {
       case Gversion_select_column.id:
         return r'id';
-      case Gversion_select_column.name:
+      case Gversion_select_column.Gname:
         return r'name';
       case Gversion_select_column.version_group_id:
         return r'version_group_id';
@@ -141362,7 +141362,7 @@ class Gversiongroup_order_by {
 enum Gversiongroup_select_column {
   generation_id,
   id,
-  name,
+  Gname,
   order;
 
   static Gversiongroup_select_column fromJson(String value) {
@@ -141372,7 +141372,7 @@ enum Gversiongroup_select_column {
       case r'id':
         return Gversiongroup_select_column.id;
       case r'name':
-        return Gversiongroup_select_column.name;
+        return Gversiongroup_select_column.Gname;
       case r'order':
         return Gversiongroup_select_column.order;
       default:
@@ -141387,7 +141387,7 @@ enum Gversiongroup_select_column {
         return r'generation_id';
       case Gversiongroup_select_column.id:
         return r'id';
-      case Gversiongroup_select_column.name:
+      case Gversiongroup_select_column.Gname:
         return r'name';
       case Gversiongroup_select_column.order:
         return r'order';
@@ -144034,7 +144034,7 @@ class Gversionname_order_by {
 enum Gversionname_select_column {
   id,
   language_id,
-  name,
+  Gname,
   version_id;
 
   static Gversionname_select_column fromJson(String value) {
@@ -144044,7 +144044,7 @@ enum Gversionname_select_column {
       case r'language_id':
         return Gversionname_select_column.language_id;
       case r'name':
-        return Gversionname_select_column.name;
+        return Gversionname_select_column.Gname;
       case r'version_id':
         return Gversionname_select_column.version_id;
       default:
@@ -144059,7 +144059,7 @@ enum Gversionname_select_column {
         return r'id';
       case Gversionname_select_column.language_id:
         return r'language_id';
-      case Gversionname_select_column.name:
+      case Gversionname_select_column.Gname:
         return r'name';
       case Gversionname_select_column.version_id:
         return r'version_id';

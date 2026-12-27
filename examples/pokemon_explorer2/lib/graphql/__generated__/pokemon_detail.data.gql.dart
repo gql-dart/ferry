@@ -2,13 +2,14 @@
 // ignore_for_file: type=lint
 
 // ignore_for_file: no_leading_underscores_for_library_prefixes
+
 import 'package:pokemon_explorer2/graphql/__generated__/pokemon_card_fragment.data.gql.dart'
     as _i1;
 
 class GPokemonDetailData {
   const GPokemonDetailData({
     required this.pokemon,
-    required this.G__typename,
+    this.G__typename = 'query_root',
   });
 
   factory GPokemonDetailData.fromJson(Map<String, dynamic> json) {
@@ -41,7 +42,7 @@ class GPokemonDetailData_pokemon implements _i1.GPokemonCard {
     this.weight,
     required this.pokemonsprites,
     required this.pokemontypes,
-    required this.G__typename,
+    this.G__typename = 'pokemon',
     this.base_experience,
   });
 
@@ -106,7 +107,7 @@ class GPokemonDetailData_pokemon_pokemonsprites
     implements _i1.GPokemonCard_pokemonsprites {
   const GPokemonDetailData_pokemon_pokemonsprites({
     required this.sprites,
-    required this.G__typename,
+    this.G__typename = 'pokemonsprites',
   });
 
   factory GPokemonDetailData_pokemon_pokemonsprites.fromJson(
@@ -134,7 +135,7 @@ class GPokemonDetailData_pokemon_pokemontypes
   const GPokemonDetailData_pokemon_pokemontypes({
     required this.slot,
     this.type,
-    required this.G__typename,
+    this.G__typename = 'pokemontype',
   });
 
   factory GPokemonDetailData_pokemon_pokemontypes.fromJson(
@@ -169,7 +170,7 @@ class GPokemonDetailData_pokemon_pokemontypes_type
     implements _i1.GPokemonCard_pokemontypes_type {
   const GPokemonDetailData_pokemon_pokemontypes_type({
     required this.name,
-    required this.G__typename,
+    this.G__typename = 'type',
   });
 
   factory GPokemonDetailData_pokemon_pokemontypes_type.fromJson(
