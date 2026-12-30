@@ -25,6 +25,41 @@ void main() {
       expect(client, isA<IsolateClient>());
     });
 
+    test('create fails when initClient throws', () async {
+      final onExit = ReceivePort();
+      addTearDown(onExit.close);
+
+      await expectLater(
+        IsolateClient.create(_initThrows,
+            params: null, messageHandler: (_) {}, onExit: onExit.sendPort),
+        throwsA(contains('init failed')),
+      );
+      // initClient left a port open, which would keep the isolate alive
+      await onExit.first;
+    });
+
+    test('create fails when the isolate exits while it creates the client',
+        () async {
+      await expectLater(
+        IsolateClient.create(_initExits, params: null),
+        throwsStateError,
+      );
+    });
+
+    test(
+        'create fails when an uncaught error ends the isolate while it '
+        'creates the client', () async {
+      final onError = ReceivePort();
+      addTearDown(onError.close);
+
+      await expectLater(
+        IsolateClient.create(_initNeverCompletesAfterUncaughtError,
+            params: null, onError: onError.sendPort),
+        throwsStateError,
+      );
+      expect(await onError.first, contains(contains('uncaught in init')));
+    });
+
     test('can do requests on Isolate', () async {
       final client = await IsolateClient.create<Null>(
           _initAutoResponderLinkClient,
@@ -451,6 +486,24 @@ void main() {
 Future<Client> _initAutoResponderLinkClient(
     Null params, SendPort? sendMessageToMessageHandler) async {
   return Client(link: AutoResponderLink());
+}
+
+Future<Client> _initThrows(
+    Null params, SendPort? sendMessageToMessageHandler) async {
+  // an open port would keep the isolate alive if it did not exit
+  ReceivePort();
+  throw StateError('init failed');
+}
+
+Future<Client> _initExits(
+    Null params, SendPort? sendMessageToMessageHandler) async {
+  Isolate.exit();
+}
+
+Future<Client> _initNeverCompletesAfterUncaughtError(
+    Null params, SendPort? sendMessageToMessageHandler) {
+  Timer.run(() => throw StateError('uncaught in init'));
+  return Completer<Client>().future;
 }
 
 Future<Client> _initErrorResponderClient(

@@ -40,6 +40,11 @@ class IsolateClient extends TypedLink {
   /// Note: isolates are not supported on the web. On the web, please use the standard Client.
   ///
   /// The [onError], [onExit] and [errorsAreFatal] parameters are forwarded to the [Isolate.spawn] method.
+  ///
+  /// If [initClient] throws, the returned future completes with the
+  /// `toString()` of that error and the isolate exits. If the isolate exits
+  /// before the client is created, the returned future completes with a
+  /// [StateError].
   static Future<IsolateClient> create<InitParams>(
     InitClient<InitParams> initClient, {
     required InitParams params,
@@ -62,34 +67,52 @@ class IsolateClient extends TypedLink {
       client._messageHandlerReceivePort = null;
     }
 
-    final completer = Completer();
+    try {
+      // The isolate starts paused, so that it cannot exit before the exit
+      // listener is added.
+      final isolate = await Isolate.spawn<_IsolateInit<InitParams>>(
+        _isolateClientEntryPoint,
+        _IsolateInit<InitParams>(
+          initClient,
+          mainReceivePort.sendPort,
+          client._messageHandlerReceivePort?.sendPort,
+          params,
+        ),
+        paused: true,
+        errorsAreFatal: errorsAreFatal,
+        onError: onError,
+        onExit: onExit,
+      );
+      // An isolate that exits sends null. Without this, the first message
+      // would never arrive if the isolate exits while it creates the client,
+      // for example after an uncaught error with errorsAreFatal.
+      isolate.addOnExitListener(mainReceivePort.sendPort);
+      isolate.resume(isolate.pauseCapability!);
 
-    // the first message
-    unawaited(
-      mainReceivePort.first.then((value) {
-        assert(value is SendPort,
-            'internal error: the first message sent must be the SendPort');
-        client.commandSendPort = value;
-        completer.complete();
-      }).whenComplete(() {
-        mainReceivePort.close();
-      }),
-    );
-
-    unawaited(Isolate.spawn<_IsolateInit<InitParams>>(
-      _isolateClientEntryPoint,
-      _IsolateInit<InitParams>(
-        initClient,
-        mainReceivePort.sendPort,
-        client._messageHandlerReceivePort?.sendPort,
-        params,
-      ),
-      errorsAreFatal: errorsAreFatal,
-      onError: onError,
-      onExit: onExit,
-    ));
-
-    await completer.future;
+      // the first message is the SendPort for the commands, the error that
+      // initClient threw, or null
+      final Object? firstMessage = await mainReceivePort.first;
+      isolate.removeOnExitListener(mainReceivePort.sendPort);
+      if (firstMessage is RequestResponse) {
+        assert(firstMessage.type == RequestResponseType.error);
+        Error.throwWithStackTrace(
+          firstMessage.exception!,
+          firstMessage.stackTrace ?? StackTrace.current,
+        );
+      }
+      if (firstMessage == null) {
+        throw StateError('The isolate exited before the client was created.');
+      }
+      assert(firstMessage is SendPort,
+          'internal error: the first message sent must be the SendPort');
+      client.commandSendPort = firstMessage as SendPort;
+    } catch (_) {
+      // no client is returned, so nobody else could close this port
+      client._messageHandlerReceivePort?.close();
+      rethrow;
+    } finally {
+      mainReceivePort.close();
+    }
 
     return client;
   }
@@ -391,14 +414,24 @@ class _IsolateInit<T> {
 void _isolateClientEntryPoint<T>(_IsolateInit<T> init) async {
   //get the sendPort for isolate -> main communication
   final sendPort = init.mainSendPort;
-  // create a receivePort for main -> isolate communication
-  final mainToIsolateStream = ReceivePort();
 
   // create the real ferry client given the passed [InitClient] function
-  final client = await init.initClient(
-    init.params,
-    init.messageHandlerSendPort,
-  );
+  final TypedLinkWithCacheAndRequestController client;
+  try {
+    client = await init.initClient(
+      init.params,
+      init.messageHandlerSendPort,
+    );
+  } catch (error, stackTrace) {
+    // IsolateClient.create waits for the first message. Without a client
+    // this isolate has no use, and whatever initClient left open would keep
+    // it alive.
+    sendPort.send(RequestResponse<Never>.error(error.toString(), stackTrace));
+    Isolate.exit();
+  }
+
+  // create a receivePort for main -> isolate communication
+  final mainToIsolateStream = ReceivePort();
   //send the sendPort to the main isolate
   sendPort.send(mainToIsolateStream.sendPort);
 
