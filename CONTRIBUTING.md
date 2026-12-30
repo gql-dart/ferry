@@ -36,8 +36,9 @@ To release from `master`:
 
 ```bash
 git switch master && git pull
-dart run melos version --yes --prerelease   # or a stable bump; creates the release commit and tags
-git push --follow-tags origin master
+dart run melos version --yes --prerelease --no-git-tag-version   # or a stable bump; creates the release commit
+git push origin master
+tool/tag_releases.sh --push
 ```
 
 To release from a branch that only accepts pull requests, such as a backport branch: bump the versions and changelogs in a pull request (`melos version --no-git-tag-version`), merge it, check out the merged commit and run:
@@ -46,4 +47,4 @@ To release from a branch that only accepts pull requests, such as a backport bra
 tool/tag_releases.sh --push
 ```
 
-The script tags every package whose version isn't on pub.dev yet. Follow the "Publish to pub.dev" runs in GitHub Actions. A new package's first version has to be published with `dart pub publish`.
+The script tags every package whose version isn't on pub.dev yet and pushes the tags three per push. GitHub starts no workflow runs for a push that holds more than three tags, so `git push --follow-tags` publishes nothing when a release has four or more packages. Follow the "Publish to pub.dev" runs in GitHub Actions. A new package's first version has to be published with `dart pub publish`.

@@ -5,10 +5,16 @@
 #
 # Usage: tool/tag_releases.sh [--push]
 #
+# With --push the tags go out three per push: GitHub starts no workflow runs
+# for a push that holds more than three tags, so a release of four or more
+# packages pushed at once would publish nothing.
+#
 # Packages that aren't on pub.dev at all are skipped: pub.dev only allows
 # automated publishing for existing packages, so their first version has to be
 # published with `dart pub publish`.
 set -euo pipefail
+
+max_tags_per_push=3
 
 push=false
 if [[ "${1:-}" == "--push" ]]; then
@@ -67,10 +73,15 @@ if [[ ${#tags[@]} -eq 0 ]]; then
   exit 0
 fi
 
-if [[ "$push" == true ]]; then
-  git push origin "${tags[@]}"
-else
+if [[ "$push" != true ]]; then
   echo
   echo "Publish them with:"
-  echo "  git push origin ${tags[*]}"
 fi
+for ((i = 0; i < ${#tags[@]}; i += max_tags_per_push)); do
+  group=("${tags[@]:i:max_tags_per_push}")
+  if [[ "$push" == true ]]; then
+    git push origin "${group[@]}"
+  else
+    echo "  git push origin ${group[*]}"
+  fi
+done
