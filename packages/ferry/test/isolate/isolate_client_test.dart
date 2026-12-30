@@ -121,6 +121,53 @@ void main() {
       await client.dispose();
     });
 
+    group('commands that fail on the isolate', () {
+      final req = GHumanWithArgsReq((b) => b..vars.id = '1');
+
+      test('a cache command that throws completes with the error', () async {
+        final client =
+            await IsolateClient.create(_initFailingClient, params: null);
+        addTearDown(() => client.dispose().catchError((_) {}));
+
+        await expectLater(
+            client.readQuery(req), throwsA(contains('cache failed')));
+        // the isolate keeps working
+        await expectLater(client.clearCache(), completes);
+      });
+
+      test('a request that throws emits the error and closes', () async {
+        final client =
+            await IsolateClient.create(_initFailingClient, params: null);
+        addTearDown(() => client.dispose().catchError((_) {}));
+
+        await expectLater(
+          client.request(req),
+          emitsInOrder([emitsError(contains('request failed')), emitsDone]),
+        );
+      });
+
+      test('dispose completes with the error when dispose throws', () async {
+        final client =
+            await IsolateClient.create(_initFailingClient, params: null);
+
+        await expectLater(
+            client.dispose(), throwsA(contains('dispose failed')));
+      });
+
+      test('a command that cannot be sent fails instead of throwing', () async {
+        final client = await IsolateClient.create(_initAutoResponderLinkClient,
+            params: null);
+        addTearDown(client.dispose);
+        final receivePort = ReceivePort();
+        addTearDown(receivePort.close);
+        // a ReceivePort cannot be sent to another isolate
+        final unsendable = {'port': receivePort};
+
+        await expectLater(
+            client.evict('Query', args: unsendable), throwsArgumentError);
+      });
+    });
+
     test('can use messageHandler', () async {
       late Object? message;
 
@@ -553,6 +600,40 @@ Future<Client> _initNeverCompletesAfterUncaughtError(
 Future<Client> _initErrorResponderClient(
     Null params, SendPort? sendMessageToMessageHandler) async {
   return Client(link: AutoResponderLinkExceptionLink());
+}
+
+Future<TypedLinkWithCacheAndRequestController> _initFailingClient(
+    Null params, SendPort? sendMessageToMessageHandler) async {
+  return _FailingClient();
+}
+
+class _FailingClient extends TypedLinkWithCacheAndRequestController {
+  @override
+  final Cache cache = _FailingCache();
+
+  @override
+  final StreamController<OperationRequest> requestController =
+      StreamController.broadcast();
+
+  @override
+  Stream<OperationResponse<TData, TVars>> request<TData, TVars>(
+      OperationRequest<TData, TVars> request,
+      [NextTypedLink<TData, TVars>? forward]) {
+    throw StateError('request failed');
+  }
+
+  @override
+  Future<void> dispose() async {
+    throw StateError('dispose failed');
+  }
+}
+
+class _FailingCache extends Cache {
+  @override
+  TData? readQuery<TData, TVars>(OperationRequest<TData, TVars> request,
+      {bool optimistic = true}) {
+    throw StateError('cache failed');
+  }
 }
 
 Future<Client> _initAutoResponderLinkClientWithMessageHandler(
