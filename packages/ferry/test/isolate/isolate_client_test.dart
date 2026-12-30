@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:isolate';
 
+import 'package:async/async.dart';
 import 'package:ferry/ferry.dart';
 import 'package:ferry/ferry_isolate.dart';
 import 'package:ferry_test_graphql2/fragments/__generated__/review_fragment.data.gql.dart';
@@ -150,6 +151,49 @@ void main() {
       unawaited(sub.cancel());
 
       await Future.delayed(Duration.zero);
+    });
+
+    group('stream cancellation', () {
+      late StreamQueue<Object?> events;
+      late IsolateClient client;
+      final req = GHumanWithArgsReq((b) => b
+        ..vars.id = '1'
+        ..fetchPolicy = FetchPolicy.NetworkOnly);
+
+      setUp(() async {
+        final controller = StreamController<Object?>();
+        events = StreamQueue(controller.stream);
+        client = await IsolateClient.create(_initReportingLinkClient,
+            params: null, messageHandler: controller.add);
+        addTearDown(client.dispose);
+        addTearDown(() async {
+          await events.cancel();
+          await controller.close();
+        });
+      });
+
+      test(
+          'cancels on the isolate when the listener cancels before the '
+          'isolate has answered', () async {
+        final sub = client.request(req).listen((_) {});
+        // no event loop turn in between: the isolate has not even received
+        // the request yet
+        unawaited(sub.cancel());
+
+        expect(await events.next, 'listen');
+        expect(await events.next, 'cancel');
+      });
+
+      test('cancels on the isolate when the listener cancels while paused',
+          () async {
+        final sub = client.request(req).listen((_) {});
+        expect(await events.next, 'listen');
+
+        sub.pause();
+        await sub.cancel();
+
+        expect(await events.next, 'cancel');
+      });
     });
 
     test('can readQuery', () async {
@@ -515,6 +559,27 @@ Future<Client> _initAutoResponderLinkClientWithMessageHandler(
     Null params, SendPort? sendMessageToMessageHandler) async {
   sendMessageToMessageHandler!.send(42);
   return Client(link: AutoResponderLink());
+}
+
+Future<Client> _initReportingLinkClient(
+    Null params, SendPort? sendMessageToMessageHandler) async {
+  return Client(link: _ReportingLink(sendMessageToMessageHandler!));
+}
+
+/// Never answers. Tells the message handler when its stream is listened to
+/// and when it is cancelled.
+class _ReportingLink extends Link {
+  final SendPort events;
+
+  _ReportingLink(this.events);
+
+  @override
+  Stream<Response> request(Request req, [forward]) {
+    return StreamController<Response>(
+      onListen: () => events.send('listen'),
+      onCancel: () => events.send('cancel'),
+    ).stream;
+  }
 }
 
 Future<Client> _initAutoResponderForReviewsLinkClient(
