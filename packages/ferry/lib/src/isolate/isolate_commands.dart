@@ -17,8 +17,8 @@ abstract interface class IsolateCommand {
 /// Runs [command] on the isolate of the client.
 ///
 /// A command that throws still answers on its [IsolateCommand.sendPort], with
-/// a [RequestResponse.error]. Without that answer, the future that the
-/// `IsolateClient` returned for the command would never complete.
+/// a [RequestResponse.error]. Without that answer, the future or stream that
+/// the `IsolateClient` returned for the command would never complete.
 @internal
 void handleIsolateCommand(
   IsolateCommand command,
@@ -37,8 +37,18 @@ void handleIsolateCommand(
     }
   } catch (error, stackTrace) {
     sendError(error, stackTrace);
+    if (_answersWithStream(command)) {
+      // the command has not started its stream, so nothing else would close
+      // the stream of the IsolateClient
+      command.sendPort.send(RequestResponse<Never>.done());
+    }
   }
 }
+
+bool _answersWithStream(IsolateCommand command) =>
+    command is RequestCommand ||
+    command is WatchFragmentCommand ||
+    command is WatchQueryCommand;
 
 @internal
 class DisposeCommand extends IsolateCommand {
@@ -72,35 +82,25 @@ class DisposeCommand extends IsolateCommand {
 /// the stream.
 final _activeStreams = <SendPort, StreamSubscription<void>>{};
 
-void _handleStreamRequest<T>(
-    SendPort sendPort, Stream<T> Function() createStream) {
+void _handleStreamRequest<T>(SendPort sendPort, Stream<T> stream) {
   var isDone = false;
-  final StreamSubscription<T> subscription;
-  try {
-    subscription = createStream().listen((event) {
-      try {
-        sendPort.send(RequestResponse<T>.data(event));
-      } catch (e, s) {
-        /// this should only happen when the event is not serializable for some reason
-        /// without this save guard, the client would never get an error
-        sendPort.send(RequestResponse<T>.error(
-            'error when trying so send event. error: $e source: ${_describeEvent(event)}: $e',
-            s));
-      }
-    }, onError: (Object? error, StackTrace stack) {
-      sendPort.send(RequestResponse<T>.error(error.toString(), stack));
-    }, onDone: () {
-      isDone = true;
-      _activeStreams.remove(sendPort);
-      sendPort.send(RequestResponse<T>.done());
-    });
-  } catch (error, stackTrace) {
-    // creating the stream failed, or listening to it, for example because
-    // it already has a listener
-    sendPort.send(RequestResponse<T>.error(error.toString(), stackTrace));
+  final subscription = stream.listen((event) {
+    try {
+      sendPort.send(RequestResponse<T>.data(event));
+    } catch (e, s) {
+      /// this should only happen when the event is not serializable for some reason
+      /// without this save guard, the client would never get an error
+      sendPort.send(RequestResponse<T>.error(
+          'error when trying so send event. error: $e source: ${_describeEvent(event)}: $e',
+          s));
+    }
+  }, onError: (Object? error, StackTrace stack) {
+    sendPort.send(RequestResponse<T>.error(error.toString(), stack));
+  }, onDone: () {
+    isDone = true;
+    _activeStreams.remove(sendPort);
     sendPort.send(RequestResponse<T>.done());
-    return;
-  }
+  });
   if (!isDone) {
     _activeStreams[sendPort] = subscription;
   }
@@ -138,7 +138,8 @@ class RequestCommand<TData, TVars> extends IsolateCommand {
   @override
   void handle(TypedLinkWithCacheAndRequestController client,
       ReceivePort globalReceivePort) {
-    _handleStreamRequest(sendPort, () => client.request<TData, TVars>(request));
+    final stream = client.request<TData, TVars>(request);
+    _handleStreamRequest(sendPort, stream);
   }
 }
 
@@ -154,10 +155,9 @@ class WatchFragmentCommand<TData, TVars> extends IsolateCommand {
   @override
   void handle(TypedLinkWithCacheAndRequestController client,
       ReceivePort globalReceivePort) {
-    _handleStreamRequest<TData?>(
-        sendPort,
-        () => client.cache
-            .watchFragment<TData, TVars>(request, optimistic: optimistic));
+    final stream = client.cache
+        .watchFragment<TData, TVars>(request, optimistic: optimistic);
+    _handleStreamRequest<TData?>(sendPort, stream);
   }
 }
 
@@ -172,10 +172,9 @@ class WatchQueryCommand<TData, TVars> extends IsolateCommand {
   @override
   void handle(TypedLinkWithCacheAndRequestController client,
       ReceivePort globalReceivePort) {
-    _handleStreamRequest<TData?>(
-        sendPort,
-        () => client.cache
-            .watchQuery<TData, TVars>(request, optimistic: optimistic));
+    final stream =
+        client.cache.watchQuery<TData, TVars>(request, optimistic: optimistic);
+    _handleStreamRequest<TData?>(sendPort, stream);
   }
 }
 

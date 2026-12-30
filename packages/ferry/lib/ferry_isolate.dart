@@ -170,7 +170,7 @@ class IsolateClient extends TypedLink {
     _debugAssertUpdateResultTransferrable(request);
 
     return _handleStreamCommand<OperationResponse<TData, TVars>>(
-        (sendPort) => RequestCommand(sendPort, request),
+        (port) => RequestCommand(port.sendPort, request),
         (response, sink) => sink.add(OperationResponse<TData, TVars>(
               operationRequest: response!.operationRequest,
               linkException: response.linkException,
@@ -187,7 +187,7 @@ class IsolateClient extends TypedLink {
   /// is listened to: only then is the command sent to the isolate. A stream
   /// that is never listened to costs nothing on either side.
   Stream<T> _handleStreamCommand<T>(
-      IsolateCommand Function(SendPort sendPort) streamCommandFunc,
+      IsolateCommand Function(ReceivePort) streamCommandFunc,
       void Function(T?, Sink<T>) onData) {
     late final StreamController<T> controller;
     late final ReceivePort receivePort;
@@ -219,7 +219,7 @@ class IsolateClient extends TypedLink {
           }
         });
         try {
-          commandSendPort.send(streamCommandFunc(receivePort.sendPort));
+          commandSendPort.send(streamCommandFunc(receivePort));
         } catch (error, stackTrace) {
           // the command contains something that can't be sent to another
           // isolate
@@ -313,8 +313,8 @@ class IsolateClient extends TypedLink {
       FragmentRequest<TData, TVars> request,
       {bool optimistic = true}) {
     return _handleStreamCommand<TData?>(
-      (sendPort) =>
-          WatchFragmentCommand(sendPort, request, optimistic: optimistic),
+      (port) =>
+          WatchFragmentCommand(port.sendPort, request, optimistic: optimistic),
       (data, sink) => sink.add(data),
     );
   }
@@ -324,8 +324,8 @@ class IsolateClient extends TypedLink {
       OperationRequest<TData, TVars> request,
       {bool optimistic = true}) {
     return _handleStreamCommand<TData?>(
-      (sendPort) =>
-          WatchQueryCommand(sendPort, request, optimistic: optimistic),
+      (port) =>
+          WatchQueryCommand(port.sendPort, request, optimistic: optimistic),
       (data, sink) => sink.add(data),
     );
   }

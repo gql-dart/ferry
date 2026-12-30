@@ -26,6 +26,41 @@ void main() {
       expect(client, isA<IsolateClient>());
     });
 
+    test('create fails when initClient throws', () async {
+      final onExit = ReceivePort();
+      addTearDown(onExit.close);
+
+      await expectLater(
+        IsolateClient.create(_initThrows,
+            params: null, messageHandler: (_) {}, onExit: onExit.sendPort),
+        throwsA(contains('init failed')),
+      );
+      // initClient left a port open, which would keep the isolate alive
+      await onExit.first;
+    });
+
+    test('create fails when the isolate exits while it creates the client',
+        () async {
+      await expectLater(
+        IsolateClient.create(_initExits, params: null),
+        throwsStateError,
+      );
+    });
+
+    test(
+        'create fails when an uncaught error ends the isolate while it '
+        'creates the client', () async {
+      final onError = ReceivePort();
+      addTearDown(onError.close);
+
+      await expectLater(
+        IsolateClient.create(_initNeverCompletesAfterUncaughtError,
+            params: null, onError: onError.sendPort),
+        throwsStateError,
+      );
+      expect(await onError.first, contains(contains('uncaught in init')));
+    });
+
     test('can do requests on Isolate', () async {
       final client = await IsolateClient.create<Null>(
           _initAutoResponderLinkClient,
@@ -86,6 +121,72 @@ void main() {
       await client.dispose();
     });
 
+    group('commands that fail on the isolate', () {
+      final req = GHumanWithArgsReq((b) => b..vars.id = '1');
+
+      test('a cache command that throws completes with the error', () async {
+        final client =
+            await IsolateClient.create(_initFailingClient, params: null);
+        addTearDown(() => client.dispose().catchError((_) {}));
+
+        await expectLater(
+            client.readQuery(req), throwsA(contains('cache failed')));
+        // the isolate keeps working
+        await expectLater(client.clearCache(), completes);
+      });
+
+      test('a request that throws emits the error and closes', () async {
+        final client =
+            await IsolateClient.create(_initFailingClient, params: null);
+        addTearDown(() => client.dispose().catchError((_) {}));
+
+        await expectLater(
+          client.request(req),
+          emitsInOrder([emitsError(contains('request failed')), emitsDone]),
+        );
+      });
+
+      test(
+          'a request whose stream cannot be listened to emits the error and '
+          'closes', () async {
+        final client = await IsolateClient.create(_initAlreadyListenedClient,
+            params: null);
+        addTearDown(client.dispose);
+
+        await expectLater(
+          client.request(req),
+          emitsInOrder(
+              [emitsError(contains('already been listened')), emitsDone]),
+        );
+      });
+
+      test('dispose completes with the error when dispose throws', () async {
+        final client =
+            await IsolateClient.create(_initFailingClient, params: null);
+
+        await expectLater(
+            client.dispose(), throwsA(contains('dispose failed')));
+      });
+
+      test('a command that cannot be sent fails instead of throwing', () async {
+        final client = await IsolateClient.create(_initAutoResponderLinkClient,
+            params: null);
+        addTearDown(client.dispose);
+        final receivePort = ReceivePort();
+        addTearDown(receivePort.close);
+        // a ReceivePort cannot be sent to another isolate
+        final unsendable = {'port': receivePort};
+
+        await expectLater(
+            client.evict('Query', args: unsendable), throwsArgumentError);
+        await expectLater(
+          client.watchFragment(
+              GReviewFragmentReq((b) => b..idFields = unsendable)),
+          emitsInOrder([emitsError(isArgumentError), emitsDone]),
+        );
+      });
+    });
+
     test('can use messageHandler', () async {
       late Object? message;
 
@@ -116,6 +217,70 @@ void main() {
       unawaited(sub.cancel());
 
       await Future.delayed(Duration.zero);
+    });
+
+    group('stream lifecycle', () {
+      late List<Object?> received;
+      late StreamQueue<Object?> events;
+      late IsolateClient client;
+      final req = GHumanWithArgsReq((b) => b
+        ..vars.id = '1'
+        ..fetchPolicy = FetchPolicy.NetworkOnly);
+
+      setUp(() async {
+        received = [];
+        final controller = StreamController<Object?>();
+        events = StreamQueue(controller.stream);
+        client = await IsolateClient.create(_initReportingLinkClient,
+            params: null, messageHandler: (message) {
+          received.add(message);
+          controller.add(message);
+        });
+        addTearDown(client.dispose);
+        addTearDown(() async {
+          await events.cancel();
+          await controller.close();
+        });
+      });
+
+      test('does nothing on the isolate until the stream is listened to',
+          () async {
+        final stream = client.request(req);
+        // Commands are handled in order, so once this one is answered the
+        // isolate has handled everything that was sent before it.
+        await client.readQuery(req);
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        expect(received, isEmpty);
+
+        final sub = stream.listen((_) {});
+        expect(await events.next, 'listen');
+
+        await sub.cancel();
+        expect(await events.next, 'cancel');
+      });
+
+      test(
+          'cancels on the isolate when the listener cancels before the '
+          'isolate has answered', () async {
+        final sub = client.request(req).listen((_) {});
+        // no event loop turn in between: the isolate has not even received
+        // the request yet
+        unawaited(sub.cancel());
+
+        expect(await events.next, 'listen');
+        expect(await events.next, 'cancel');
+      });
+
+      test('cancels on the isolate when the listener cancels while paused',
+          () async {
+        final sub = client.request(req).listen((_) {});
+        expect(await events.next, 'listen');
+
+        sub.pause();
+        await sub.cancel();
+
+        expect(await events.next, 'cancel');
+      });
     });
 
     test('can readQuery', () async {
@@ -446,209 +611,12 @@ void main() {
       expect(await client.watchFragment(fragmentReq, optimistic: false).first,
           isNull);
     });
-
-    group('stream lifecycle', () {
-      late List<Object?> received;
-      late StreamQueue<Object?> events;
-      late IsolateClient client;
-      final req = GHumanWithArgsReq((b) => b
-        ..vars.id = '1'
-        ..fetchPolicy = FetchPolicy.NetworkOnly);
-
-      setUp(() async {
-        received = [];
-        final controller = StreamController<Object?>();
-        events = StreamQueue(controller.stream);
-        client = await IsolateClient.create(_initReportingLinkClient,
-            params: null, messageHandler: (message) {
-          received.add(message);
-          controller.add(message);
-        });
-        addTearDown(client.dispose);
-        addTearDown(() async {
-          await events.cancel();
-          await controller.close();
-        });
-      });
-
-      test('does nothing on the isolate until the stream is listened to',
-          () async {
-        final stream = client.request(req);
-        // Commands are handled in order, so once this one is answered the
-        // isolate has handled everything that was sent before it.
-        await client.readQuery(req);
-        await Future<void>.delayed(const Duration(milliseconds: 20));
-        expect(received, isEmpty);
-
-        final sub = stream.listen((_) {});
-        expect(await events.next, 'listen');
-
-        await sub.cancel();
-        expect(await events.next, 'cancel');
-      });
-
-      test(
-          'cancels on the isolate when the listener cancels before the '
-          'isolate has answered', () async {
-        final sub = client.request(req).listen((_) {});
-        // no event loop turn in between: the isolate has not even received
-        // the request yet
-        unawaited(sub.cancel());
-
-        expect(await events.next, 'listen');
-        expect(await events.next, 'cancel');
-      });
-
-      test('cancels on the isolate when the listener cancels while paused',
-          () async {
-        final sub = client.request(req).listen((_) {});
-        expect(await events.next, 'listen');
-
-        sub.pause();
-        await sub.cancel();
-
-        expect(await events.next, 'cancel');
-      });
-    });
-
-    group('failures on the isolate', () {
-      final req = GHumanWithArgsReq((b) => b..vars.id = '1');
-
-      test('create fails when initClient throws', () async {
-        final onExit = ReceivePort();
-        addTearDown(onExit.close);
-
-        await expectLater(
-          IsolateClient.create(_initThrows,
-              params: null, messageHandler: (_) {}, onExit: onExit.sendPort),
-          throwsA(contains('init failed')),
-        );
-        // initClient left a port open, which would keep the isolate alive
-        await onExit.first;
-      });
-
-      test('create fails when the isolate exits while it creates the client',
-          () async {
-        await expectLater(
-          IsolateClient.create(_initExits, params: null),
-          throwsStateError,
-        );
-      });
-
-      test(
-          'create fails when an uncaught error ends the isolate while it '
-          'creates the client', () async {
-        final onError = ReceivePort();
-        addTearDown(onError.close);
-
-        await expectLater(
-          IsolateClient.create(_initNeverCompletesAfterUncaughtError,
-              params: null, onError: onError.sendPort),
-          throwsStateError,
-        );
-        expect(await onError.first, contains(contains('uncaught in init')));
-      });
-
-      test('a cache command that throws completes with the error', () async {
-        final client =
-            await IsolateClient.create(_initFailingClient, params: null);
-        addTearDown(() => client.dispose().catchError((_) {}));
-
-        await expectLater(
-            client.readQuery(req), throwsA(contains('cache failed')));
-        // the isolate keeps working
-        await expectLater(client.clearCache(), completes);
-      });
-
-      test('a request that throws emits the error and closes', () async {
-        final client =
-            await IsolateClient.create(_initFailingClient, params: null);
-        addTearDown(() => client.dispose().catchError((_) {}));
-
-        await expectLater(
-          client.request(req),
-          emitsInOrder([emitsError(contains('request failed')), emitsDone]),
-        );
-      });
-
-      test(
-          'a request whose stream cannot be listened to emits the error and '
-          'closes', () async {
-        final client = await IsolateClient.create(_initAlreadyListenedClient,
-            params: null);
-        addTearDown(client.dispose);
-
-        await expectLater(
-          client.request(req),
-          emitsInOrder(
-              [emitsError(contains('already been listened')), emitsDone]),
-        );
-      });
-
-      test('dispose completes with the error when dispose throws', () async {
-        final client =
-            await IsolateClient.create(_initFailingClient, params: null);
-
-        await expectLater(
-            client.dispose(), throwsA(contains('dispose failed')));
-      });
-
-      test('a command that cannot be sent fails instead of throwing', () async {
-        final client = await IsolateClient.create(_initAutoResponderLinkClient,
-            params: null);
-        addTearDown(client.dispose);
-        final receivePort = ReceivePort();
-        addTearDown(receivePort.close);
-        // a ReceivePort cannot be sent to another isolate
-        final unsendable = {'port': receivePort};
-
-        await expectLater(
-            client.evict('Query', args: unsendable), throwsArgumentError);
-        await expectLater(
-          client.watchFragment(
-              GReviewFragmentReq((b) => b..idFields = unsendable)),
-          emitsInOrder([emitsError(isArgumentError), emitsDone]),
-        );
-      });
-    });
   });
 }
 
 Future<Client> _initAutoResponderLinkClient(
     Null params, SendPort? sendMessageToMessageHandler) async {
   return Client(link: AutoResponderLink());
-}
-
-Future<Client> _initErrorResponderClient(
-    Null params, SendPort? sendMessageToMessageHandler) async {
-  return Client(link: AutoResponderLinkExceptionLink());
-}
-
-Future<Client> _initAutoResponderLinkClientWithMessageHandler(
-    Null params, SendPort? sendMessageToMessageHandler) async {
-  sendMessageToMessageHandler!.send(42);
-  return Client(link: AutoResponderLink());
-}
-
-Future<Client> _initReportingLinkClient(
-    Null params, SendPort? sendMessageToMessageHandler) async {
-  return Client(link: _ReportingLink(sendMessageToMessageHandler!));
-}
-
-/// Never answers. Tells the message handler when its stream is listened to
-/// and when it is cancelled.
-class _ReportingLink extends Link {
-  final SendPort events;
-
-  _ReportingLink(this.events);
-
-  @override
-  Stream<Response> request(Request req, [forward]) {
-    return StreamController<Response>(
-      onListen: () => events.send('listen'),
-      onCancel: () => events.send('cancel'),
-    ).stream;
-  }
 }
 
 Future<Client> _initThrows(
@@ -667,6 +635,11 @@ Future<Client> _initNeverCompletesAfterUncaughtError(
     Null params, SendPort? sendMessageToMessageHandler) {
   Timer.run(() => throw StateError('uncaught in init'));
   return Completer<Client>().future;
+}
+
+Future<Client> _initErrorResponderClient(
+    Null params, SendPort? sendMessageToMessageHandler) async {
+  return Client(link: AutoResponderLinkExceptionLink());
 }
 
 Future<TypedLinkWithCacheAndRequestController> _initAlreadyListenedClient(
@@ -725,6 +698,33 @@ class _FailingCache extends Cache {
   TData? readQuery<TData, TVars>(OperationRequest<TData, TVars> request,
       {bool optimistic = true}) {
     throw StateError('cache failed');
+  }
+}
+
+Future<Client> _initAutoResponderLinkClientWithMessageHandler(
+    Null params, SendPort? sendMessageToMessageHandler) async {
+  sendMessageToMessageHandler!.send(42);
+  return Client(link: AutoResponderLink());
+}
+
+Future<Client> _initReportingLinkClient(
+    Null params, SendPort? sendMessageToMessageHandler) async {
+  return Client(link: _ReportingLink(sendMessageToMessageHandler!));
+}
+
+/// Never answers. Tells the message handler when its stream is listened to
+/// and when it is cancelled.
+class _ReportingLink extends Link {
+  final SendPort events;
+
+  _ReportingLink(this.events);
+
+  @override
+  Stream<Response> request(Request req, [forward]) {
+    return StreamController<Response>(
+      onListen: () => events.send('listen'),
+      onCancel: () => events.send('cancel'),
+    ).stream;
   }
 }
 
