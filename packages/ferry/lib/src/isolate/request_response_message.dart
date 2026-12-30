@@ -1,14 +1,11 @@
-import 'dart:isolate';
-
 import 'package:meta/meta.dart';
 
-enum RequestResponseType { initial, data, error, done }
+enum RequestResponseType { data, error, done }
 
 @internal
 class RequestResponse<T> {
   final RequestResponseType type;
   final T? data;
-  final SendPort? sendPort;
   final Object? exception;
   final StackTrace? stackTrace;
 
@@ -24,11 +21,6 @@ class RequestResponse<T> {
     );
   }
 
-  factory RequestResponse.initialCancelSendPort(SendPort sendPort) {
-    return RequestResponse._(
-        type: RequestResponseType.initial, sendPort: sendPort);
-  }
-
   factory RequestResponse.done() {
     return const RequestResponse._(type: RequestResponseType.done);
   }
@@ -36,7 +28,6 @@ class RequestResponse<T> {
   const RequestResponse._({
     required this.type,
     this.data,
-    this.sendPort,
     this.exception,
     this.stackTrace,
   });

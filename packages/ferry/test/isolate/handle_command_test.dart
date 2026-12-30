@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:isolate';
 
 import 'package:ferry/ferry.dart';
@@ -7,6 +8,7 @@ import 'package:ferry_test_graphql2/fragments/__generated__/review_fragment.data
 import 'package:ferry_test_graphql2/fragments/__generated__/review_fragment.req.gql.dart';
 import 'package:ferry_test_graphql2/queries/__generated__/human_with_args.data.gql.dart';
 import 'package:ferry_test_graphql2/queries/__generated__/human_with_args.req.gql.dart';
+import 'package:ferry_test_graphql2/queries/__generated__/human_with_args.var.gql.dart';
 import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
 import 'package:test/test.dart';
@@ -199,21 +201,91 @@ void main() {
       },
     );
 
-    test('can handle request command', () {
-      RequestCommand(sendPort, GHumanWithArgsReq((b) => b..vars.id = '1'))
-          .handle(link, receivePort);
+    test('can handle request command', () async {
+      final req = GHumanWithArgsReq((b) => b..vars.id = '1');
+      final responses = StreamController<
+          OperationResponse<GHumanWithArgsData, GHumanWithArgsVars>>();
+      when(link.request(req)).thenAnswer((_) => responses.stream);
+
+      RequestCommand(sendPort, req).handle(link, receivePort);
+
+      verify(link.request(req));
+      expect(responses.hasListener, isTrue);
+      // nothing is sent before the stream has an event
+      verifyNoMoreInteractions(sendPort);
+
+      responses.add(OperationResponse(operationRequest: req));
+      await responses.close();
 
       verifyInOrder([
-        link.request(GHumanWithArgsReq((b) => b..vars.id = '1')),
-        sendPort.send(argThat(isA<RequestResponse>()
-            .having(
-                (p) => p.type, 'type is initial', RequestResponseType.initial)
-            .having((p) => p.sendPort, 'has sendport', isNotNull))),
+        sendPort.send(argThat(_response(RequestResponseType.data))),
+        sendPort.send(argThat(_response(RequestResponseType.done))),
       ]);
       verifyNoMoreInteractions(cache);
       verifyNoMoreInteractions(link);
       verifyNoMoreInteractions(sendPort);
       verifyNoMoreInteractions(receivePort);
+    });
+
+    test('cancel stream command cancels the stream of a request command',
+        () async {
+      final req = GHumanWithArgsReq((b) => b..vars.id = '1');
+      var cancelled = false;
+      final responses = StreamController<
+              OperationResponse<GHumanWithArgsData, GHumanWithArgsVars>>(
+          onCancel: () => cancelled = true);
+      when(link.request(req)).thenAnswer((_) => responses.stream);
+
+      // the cancel command directly follows the request command: the isolate
+      // has not sent anything yet
+      RequestCommand(sendPort, req).handle(link, receivePort);
+      CancelStreamCommand(sendPort).handle(link, receivePort);
+
+      expect(cancelled, isTrue);
+      verifyNoMoreInteractions(sendPort);
+
+      // a second cancel, or one for a stream that is already done, is ignored
+      CancelStreamCommand(sendPort).handle(link, receivePort);
+    });
+
+    test('request command answers with an error if the link throws', () {
+      final req = GHumanWithArgsReq((b) => b..vars.id = '1');
+      when(link.request(req)).thenThrow(StateError('request failed'));
+
+      RequestCommand(sendPort, req).handle(link, receivePort);
+
+      verifyInOrder([
+        sendPort.send(argThat(_response(RequestResponseType.error).having(
+            (p) => p.exception, 'exception', contains('request failed')))),
+        sendPort.send(argThat(_response(RequestResponseType.done))),
+      ]);
+      verifyNoMoreInteractions(sendPort);
+    });
+
+    test('a command that throws answers with an error', () {
+      final req = GHumanWithArgsReq((b) => b..vars.id = '1');
+      when(cache.readQuery(req)).thenThrow(StateError('cache failed'));
+
+      handleIsolateCommand(ReadQueryCommand(sendPort, req), link, receivePort);
+
+      verify(sendPort.send(argThat(_response(RequestResponseType.error)
+              .having((p) => p.exception, 'exception', contains('cache failed'))
+              .having((p) => p.stackTrace, 'stackTrace', isNotNull))))
+          .called(1);
+      verifyNoMoreInteractions(sendPort);
+    });
+
+    test('dispose command answers with an error if dispose throws', () async {
+      when(link.dispose()).thenThrow(StateError('dispose failed'));
+      final command = DisposeCommand(sendPort);
+      command.killIsolate = false;
+
+      await command.handle(link, receivePort);
+
+      verify(sendPort.send(argThat(_response(RequestResponseType.error).having(
+              (p) => p.exception, 'exception', contains('dispose failed')))))
+          .called(1);
+      verifyNoMoreInteractions(sendPort);
     });
 
     test('can handle remove optimistic patch command', () {
@@ -250,11 +322,15 @@ void main() {
       verifyInOrder([
         link.cache,
         cache.watchQuery(req),
-        sendPort.send(argThat(isA<RequestResponse>()
-            .having(
-                (p) => p.type, 'type is initial', RequestResponseType.initial)
-            .having((p) => p.sendPort, 'has sendport', isNotNull))),
       ]);
+    });
+
+    test('watchQuery command passes on optimistic', () {
+      final req = GHumanWithArgsReq((b) => b..vars.id = '1');
+      WatchQueryCommand(sendPort, req, optimistic: false)
+          .handle(link, receivePort);
+
+      verify(cache.watchQuery(req, optimistic: false));
     });
 
     test('can handle watchFragment command', () {
@@ -264,11 +340,18 @@ void main() {
       verifyInOrder([
         link.cache,
         cache.watchFragment(fragment),
-        sendPort.send(argThat(isA<RequestResponse>()
-            .having(
-                (p) => p.type, 'type is initial', RequestResponseType.initial)
-            .having((p) => p.sendPort, 'has sendport', isNotNull))),
       ]);
+    });
+
+    test('watchFragment command passes on optimistic', () {
+      final fragment = GReviewFragmentReq((b) => b..idFields = {'id': '2'});
+      WatchFragmentCommand(sendPort, fragment, optimistic: false)
+          .handle(link, receivePort);
+
+      verify(cache.watchFragment(fragment, optimistic: false));
     });
   });
 }
+
+TypeMatcher<RequestResponse> _response(RequestResponseType type) =>
+    isA<RequestResponse>().having((p) => p.type, 'type', type);

@@ -1,8 +1,8 @@
+import 'dart:async';
 import 'dart:isolate';
 import 'package:ferry/ferry.dart';
 import 'package:ferry/src/isolate/request_response_message.dart';
 import 'package:meta/meta.dart';
-import 'package:rxdart/transformers.dart';
 
 @internal
 abstract interface class IsolateCommand {
@@ -10,8 +10,34 @@ abstract interface class IsolateCommand {
 
   IsolateCommand(this.sendPort);
 
-  void handle(
+  FutureOr<void> handle(
       TypedLinkWithCacheAndRequestController link, ReceivePort receivePort);
+}
+
+/// Runs [command] on the isolate of the client.
+///
+/// A command that throws still answers on its [IsolateCommand.sendPort], with
+/// a [RequestResponse.error]. Without that answer, the future that the
+/// `IsolateClient` returned for the command would never complete.
+@internal
+void handleIsolateCommand(
+  IsolateCommand command,
+  TypedLinkWithCacheAndRequestController link,
+  ReceivePort receivePort,
+) {
+  void sendError(Object error, StackTrace stackTrace) {
+    command.sendPort
+        .send(RequestResponse<Never>.error(error.toString(), stackTrace));
+  }
+
+  try {
+    final result = command.handle(link, receivePort);
+    if (result is Future<void>) {
+      unawaited(result.catchError(sendError));
+    }
+  } catch (error, stackTrace) {
+    sendError(error, stackTrace);
+  }
 }
 
 @internal
@@ -25,8 +51,14 @@ class DisposeCommand extends IsolateCommand {
   Future<void> handle(TypedLinkWithCacheAndRequestController link,
       ReceivePort receivePort) async {
     receivePort.close();
-    await link.dispose();
-    sendPort.send(null);
+    try {
+      await link.dispose();
+      sendPort.send(null);
+    } catch (error, stackTrace) {
+      // the isolate goes away either way, so the caller must still get an
+      // answer
+      sendPort.send(RequestResponse<Never>.error(error.toString(), stackTrace));
+    }
     await Future.delayed(Duration.zero);
 
     if (killIsolate) {
@@ -35,14 +67,23 @@ class DisposeCommand extends IsolateCommand {
   }
 }
 
-void _handleStreamRequest<T>(SendPort sendPort, Stream<T> stream) {
-  final cancelEventPort = ReceivePort();
-  sendPort
-      .send(RequestResponse<T>.initialCancelSendPort(cancelEventPort.sendPort));
-  final sub = stream.doOnDone(() {
-    cancelEventPort.close();
+/// The streams that currently run on this isolate, by the [SendPort] their
+/// events are sent to. A [CancelStreamCommand] with the same port cancels
+/// the stream.
+final _activeStreams = <SendPort, StreamSubscription<void>>{};
+
+void _handleStreamRequest<T>(
+    SendPort sendPort, Stream<T> Function() createStream) {
+  final Stream<T> stream;
+  try {
+    stream = createStream();
+  } catch (error, stackTrace) {
+    sendPort.send(RequestResponse<T>.error(error.toString(), stackTrace));
     sendPort.send(RequestResponse<T>.done());
-  }).listen((event) {
+    return;
+  }
+  var isDone = false;
+  final subscription = stream.listen((event) {
     try {
       sendPort.send(RequestResponse<T>.data(event));
     } catch (e, s) {
@@ -54,11 +95,30 @@ void _handleStreamRequest<T>(SendPort sendPort, Stream<T> stream) {
     }
   }, onError: (Object? error, StackTrace stack) {
     sendPort.send(RequestResponse<T>.error(error.toString(), stack));
+  }, onDone: () {
+    isDone = true;
+    _activeStreams.remove(sendPort);
+    sendPort.send(RequestResponse<T>.done());
   });
-  cancelEventPort.listen((_) {
-    sub.cancel();
-    cancelEventPort.close();
-  });
+  if (!isDone) {
+    _activeStreams[sendPort] = subscription;
+  }
+}
+
+/// Cancels the stream that a [RequestCommand], [WatchQueryCommand] or
+/// [WatchFragmentCommand] with the same [sendPort] started.
+///
+/// Commands arrive in the order they were sent, so this works however soon
+/// after the stream command it is sent. It has no answer.
+@internal
+class CancelStreamCommand extends IsolateCommand {
+  CancelStreamCommand(SendPort sendPort) : super(sendPort);
+
+  @override
+  void handle(
+      TypedLinkWithCacheAndRequestController link, ReceivePort receivePort) {
+    _activeStreams.remove(sendPort)?.cancel();
+  }
 }
 
 String _describeEvent(Object? event) {
@@ -77,36 +137,44 @@ class RequestCommand<TData, TVars> extends IsolateCommand {
   @override
   void handle(TypedLinkWithCacheAndRequestController client,
       ReceivePort globalReceivePort) {
-    final stream = client.request<TData, TVars>(request);
-    _handleStreamRequest(sendPort, stream);
+    _handleStreamRequest(sendPort, () => client.request<TData, TVars>(request));
   }
 }
 
 @internal
 class WatchFragmentCommand<TData, TVars> extends IsolateCommand {
   final FragmentRequest<TData, TVars> request;
+  final bool optimistic;
 
-  WatchFragmentCommand(SendPort sendPort, this.request) : super(sendPort);
+  WatchFragmentCommand(SendPort sendPort, this.request,
+      {this.optimistic = true})
+      : super(sendPort);
 
   @override
   void handle(TypedLinkWithCacheAndRequestController client,
       ReceivePort globalReceivePort) {
-    final stream = client.cache.watchFragment<TData, TVars>(request);
-    _handleStreamRequest<TData?>(sendPort, stream);
+    _handleStreamRequest<TData?>(
+        sendPort,
+        () => client.cache
+            .watchFragment<TData, TVars>(request, optimistic: optimistic));
   }
 }
 
 @internal
 class WatchQueryCommand<TData, TVars> extends IsolateCommand {
   final OperationRequest<TData, TVars> request;
+  final bool optimistic;
 
-  WatchQueryCommand(SendPort sendPort, this.request) : super(sendPort);
+  WatchQueryCommand(SendPort sendPort, this.request, {this.optimistic = true})
+      : super(sendPort);
 
   @override
   void handle(TypedLinkWithCacheAndRequestController client,
       ReceivePort globalReceivePort) {
-    final stream = client.cache.watchQuery<TData, TVars>(request);
-    _handleStreamRequest<TData?>(sendPort, stream);
+    _handleStreamRequest<TData?>(
+        sendPort,
+        () => client.cache
+            .watchQuery<TData, TVars>(request, optimistic: optimistic));
   }
 }
 

@@ -5,7 +5,6 @@ import 'package:ferry/ferry.dart';
 import 'package:ferry/src/isolate/isolate_commands.dart';
 import 'package:ferry/src/isolate/request_response_message.dart';
 import 'package:meta/meta.dart';
-import 'package:rxdart/rxdart.dart';
 
 /// a top-level or static function,
 /// which asynchronously creates a ferry client, given a some params.
@@ -40,6 +39,9 @@ class IsolateClient extends TypedLink {
   /// Note: isolates are not supported on the web. On the web, please use the standard Client.
   ///
   /// The [onError], [onExit] and [errorsAreFatal] parameters are forwarded to the [Isolate.spawn] method.
+  ///
+  /// If [initClient] throws, the returned future completes with the
+  /// `toString()` of that error and the isolate exits.
   static Future<IsolateClient> create<InitParams>(
     InitClient<InitParams> initClient, {
     required InitParams params,
@@ -62,34 +64,40 @@ class IsolateClient extends TypedLink {
       client._messageHandlerReceivePort = null;
     }
 
-    final completer = Completer();
+    try {
+      await Isolate.spawn<_IsolateInit<InitParams>>(
+        _isolateClientEntryPoint,
+        _IsolateInit<InitParams>(
+          initClient,
+          mainReceivePort.sendPort,
+          client._messageHandlerReceivePort?.sendPort,
+          params,
+        ),
+        errorsAreFatal: errorsAreFatal,
+        onError: onError,
+        onExit: onExit,
+      );
 
-    // the first message
-    unawaited(
-      mainReceivePort.first.then((value) {
-        assert(value is SendPort,
-            'internal error: the first message sent must be the SendPort');
-        client.commandSendPort = value;
-        completer.complete();
-      }).whenComplete(() {
-        mainReceivePort.close();
-      }),
-    );
-
-    unawaited(Isolate.spawn<_IsolateInit<InitParams>>(
-      _isolateClientEntryPoint,
-      _IsolateInit<InitParams>(
-        initClient,
-        mainReceivePort.sendPort,
-        client._messageHandlerReceivePort?.sendPort,
-        params,
-      ),
-      errorsAreFatal: errorsAreFatal,
-      onError: onError,
-      onExit: onExit,
-    ));
-
-    await completer.future;
+      // the first message is the SendPort for the commands, or the error
+      // that initClient threw
+      final Object? firstMessage = await mainReceivePort.first;
+      if (firstMessage is RequestResponse) {
+        assert(firstMessage.type == RequestResponseType.error);
+        Error.throwWithStackTrace(
+          firstMessage.exception!,
+          firstMessage.stackTrace ?? StackTrace.current,
+        );
+      }
+      assert(firstMessage is SendPort,
+          'internal error: the first message sent must be the SendPort');
+      client.commandSendPort = firstMessage as SendPort;
+    } catch (_) {
+      // no client is returned, so nobody else could close this port
+      client._messageHandlerReceivePort?.close();
+      rethrow;
+    } finally {
+      mainReceivePort.close();
+    }
 
     return client;
   }
@@ -148,7 +156,7 @@ class IsolateClient extends TypedLink {
     _debugAssertUpdateResultTransferrable(request);
 
     return _handleStreamCommand<OperationResponse<TData, TVars>>(
-        (port) => RequestCommand(port.sendPort, request),
+        (sendPort) => RequestCommand(sendPort, request),
         (response, sink) => sink.add(OperationResponse<TData, TVars>(
               operationRequest: response!.operationRequest,
               linkException: response.linkException,
@@ -159,47 +167,65 @@ class IsolateClient extends TypedLink {
             )));
   }
 
+  /// Runs a command that answers with a stream of events.
+  ///
+  /// Like the streams of [Client], the returned stream does nothing until it
+  /// is listened to: only then is the command sent to the isolate. A stream
+  /// that is never listened to costs nothing on either side.
   Stream<T> _handleStreamCommand<T>(
-      IsolateCommand Function(ReceivePort) streamCommandFunc,
+      IsolateCommand Function(SendPort sendPort) streamCommandFunc,
       void Function(T?, Sink<T>) onData) {
-    final receivePort = ReceivePort();
+    late final StreamController<T> controller;
+    late final ReceivePort receivePort;
+    late final StreamSubscription<Object?> subscription;
+    // true once the isolate has no stream (left) to cancel
+    var finished = false;
 
-    commandSendPort.send(streamCommandFunc(receivePort));
+    void finish() {
+      finished = true;
+      receivePort.close();
+      controller.close();
+    }
 
-    SendPort? cancelPort;
-
-    return receivePort.doOnCancel(
-      () async {
-        cancelPort?.send(null);
-        receivePort.close();
-      },
-    ).transform(
-      StreamTransformer.fromHandlers(
-        handleData: (o, sink) {
-          switch ((o as RequestResponse<T>).type) {
-            case RequestResponseType.initial:
-              assert(cancelPort == null);
-              cancelPort = o.sendPort;
-              break;
+    controller = StreamController<T>(
+      onListen: () {
+        receivePort = ReceivePort();
+        subscription = receivePort.listen((message) {
+          final response = message as RequestResponse<T>;
+          switch (response.type) {
             case RequestResponseType.error:
-              sink.addError(o.exception!, o.stackTrace);
+              controller.addError(response.exception!, response.stackTrace);
               break;
             case RequestResponseType.data:
-              final response = o.data;
-              onData(response, sink);
+              onData(response.data, controller);
               break;
             case RequestResponseType.done:
-              sink.close();
+              finish();
               break;
           }
-        },
-        handleError: (err, stack, sink) => sink.addError(err, stack),
-        handleDone: (sink) {
-          receivePort.close();
-          sink.close();
-        },
-      ),
+        });
+        try {
+          commandSendPort.send(streamCommandFunc(receivePort.sendPort));
+        } catch (error, stackTrace) {
+          // the command contains something that can't be sent to another
+          // isolate
+          controller.addError(error, stackTrace);
+          finish();
+        }
+      },
+      onPause: () => subscription.pause(),
+      onResume: () => subscription.resume(),
+      onCancel: () {
+        if (finished) return;
+        // The command port delivers in order, so the isolate handles this
+        // after the command that started the stream, however early the
+        // listener cancels.
+        commandSendPort.send(CancelStreamCommand(receivePort.sendPort));
+        receivePort.close();
+      },
     );
+
+    return controller.stream;
   }
 
   void _debugAssertUpdateResultTransferrable<TData, TVars>(
@@ -272,7 +298,8 @@ class IsolateClient extends TypedLink {
       FragmentRequest<TData, TVars> request,
       {bool optimistic = true}) {
     return _handleStreamCommand<TData?>(
-      (port) => WatchFragmentCommand(port.sendPort, request),
+      (sendPort) =>
+          WatchFragmentCommand(sendPort, request, optimistic: optimistic),
       (data, sink) => sink.add(data),
     );
   }
@@ -282,7 +309,8 @@ class IsolateClient extends TypedLink {
       OperationRequest<TData, TVars> request,
       {bool optimistic = true}) {
     return _handleStreamCommand<TData?>(
-      (port) => WatchQueryCommand(port.sendPort, request),
+      (sendPort) =>
+          WatchQueryCommand(sendPort, request, optimistic: optimistic),
       (data, sink) => sink.add(data),
     );
   }
@@ -312,11 +340,12 @@ class IsolateClient extends TypedLink {
 
   @override
   Future<void> dispose() async {
-    final receivePort = ReceivePort();
-    commandSendPort.send(DisposeCommand(receivePort.sendPort));
-    await receivePort.first;
-    receivePort.close();
-    _messageHandlerReceivePort?.close();
+    try {
+      await _handleSingleResponseCommand<void>(
+          (sendPort) => DisposeCommand(sendPort));
+    } finally {
+      _messageHandlerReceivePort?.close();
+    }
     return super.dispose();
   }
 
@@ -355,10 +384,17 @@ class IsolateClient extends TypedLink {
 
   // helper function for commands that only ever receive one message
   // to reduce boilerplate.
+  // The future completes with an error if the command throws on the isolate.
   Future<T> _handleSingleResponseCommand<T>(
       IsolateCommand Function(SendPort sendPort) commandBuilder) {
     final receivePort = ReceivePort();
-    commandSendPort.send(commandBuilder(receivePort.sendPort));
+    try {
+      commandSendPort.send(commandBuilder(receivePort.sendPort));
+    } catch (error, stackTrace) {
+      // the command contains something that can't be sent to another isolate
+      receivePort.close();
+      return Future.error(error, stackTrace);
+    }
     return receivePort.first.then((value) {
       receivePort.close();
       if (value is RequestResponse && value.type == RequestResponseType.error) {
@@ -389,21 +425,31 @@ class _IsolateInit<T> {
 void _isolateClientEntryPoint<T>(_IsolateInit<T> init) async {
   //get the sendPort for isolate -> main communication
   final sendPort = init.mainSendPort;
-  // create a receivePort for main -> isolate communication
-  final mainToIsolateStream = ReceivePort();
 
   // create the real ferry client given the passed [InitClient] function
-  final client = await init.initClient(
-    init.params,
-    init.messageHandlerSendPort,
-  );
+  final TypedLinkWithCacheAndRequestController client;
+  try {
+    client = await init.initClient(
+      init.params,
+      init.messageHandlerSendPort,
+    );
+  } catch (error, stackTrace) {
+    // IsolateClient.create waits for the first message. Without a client
+    // this isolate has no use, and whatever initClient left open would keep
+    // it alive.
+    sendPort.send(RequestResponse<Never>.error(error.toString(), stackTrace));
+    Isolate.exit();
+  }
+
+  // create a receivePort for main -> isolate communication
+  final mainToIsolateStream = ReceivePort();
   //send the sendPort to the main isolate
   sendPort.send(mainToIsolateStream.sendPort);
 
   mainToIsolateStream.listen((message) {
     assert(message is IsolateCommand,
         'internal error: expected IsolateCommand, got $message');
-    message as IsolateCommand;
-    message.handle(client, mainToIsolateStream);
+    handleIsolateCommand(
+        message as IsolateCommand, client, mainToIsolateStream);
   });
 }

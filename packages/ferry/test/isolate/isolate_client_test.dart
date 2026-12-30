@@ -346,6 +346,16 @@ void main() {
 
       final stream = client.watchFragment(fragmentReq);
 
+      expect(
+          stream,
+          emitsInOrder([
+            null,
+            GReviewFragmentData((b) => b
+              ..stars = 5
+              ..commentary = 'commentary2'),
+            emitsDone
+          ]));
+
       await client.writeQuery(
           GReviewsReq(),
           GReviewsData((b) => b
@@ -359,16 +369,6 @@ void main() {
                 ..stars = 5
                 ..commentary = 'commentary2'),
             ])));
-
-      expect(
-          stream,
-          emitsInOrder([
-            null,
-            GReviewFragmentData((b) => b
-              ..stars = 5
-              ..commentary = 'commentary2'),
-            emitsDone
-          ]));
 
       await client.dispose();
     });
@@ -392,9 +392,9 @@ void main() {
             ..commentary = 'commentary2'),
         ]));
 
-      await client.writeQuery(req, data);
-
       expect(stream, emitsInOrder([null, data, emitsDone]));
+
+      await client.writeQuery(req, data);
 
       await client.dispose();
     });
@@ -414,13 +414,145 @@ void main() {
             ..commentary = 'commentary'),
         ]));
 
+      expect(stream, emitsInOrder([null, data, null, emitsDone]));
+
       await client.writeQuery(req, data, optimisticRequest: req);
 
       await client.clearOptimisticPatches();
 
-      expect(stream, emitsInOrder([null, data, null, emitsDone]));
-
       await client.dispose();
+    });
+
+    test('watchQuery and watchFragment respect optimistic', () async {
+      final client = await IsolateClient.create(_initAutoResponderLinkClient,
+          params: null);
+      addTearDown(client.dispose);
+      final req = GReviewsReq();
+      final fragmentReq = GReviewFragmentReq((b) => b..idFields = {'id': '1'});
+      final data = GReviewsData((b) => b
+        ..reviews.addAll([
+          GReviewsData_reviews((b) => b
+            ..id = '1'
+            ..stars = 5
+            ..commentary = 'commentary'),
+        ]));
+
+      await client.writeQuery(req, data, optimisticRequest: req);
+
+      expect(await client.watchQuery(req).first, data);
+      expect(await client.watchQuery(req, optimistic: false).first, isNull);
+      expect(await client.watchFragment(fragmentReq).first, isNotNull);
+      expect(await client.watchFragment(fragmentReq, optimistic: false).first,
+          isNull);
+    });
+
+    group('stream lifecycle', () {
+      late List<Object?> events;
+      late IsolateClient client;
+      final req = GHumanWithArgsReq((b) => b
+        ..vars.id = '1'
+        ..fetchPolicy = FetchPolicy.NetworkOnly);
+
+      setUp(() async {
+        events = [];
+        client = await IsolateClient.create(_initReportingLinkClient,
+            params: null, messageHandler: events.add);
+        addTearDown(client.dispose);
+      });
+
+      // Commands are handled in order, so once this one is answered the
+      // isolate has handled everything that was sent before it.
+      Future<void> isolateCaughtUp() async {
+        await client.readQuery(req);
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }
+
+      test('does nothing on the isolate until the stream is listened to',
+          () async {
+        final stream = client.request(req);
+        await isolateCaughtUp();
+        expect(events, isEmpty);
+
+        final sub = stream.listen((_) {});
+        await isolateCaughtUp();
+        expect(events, ['listen']);
+
+        await sub.cancel();
+        await isolateCaughtUp();
+        expect(events, ['listen', 'cancel']);
+      });
+
+      test(
+          'cancels on the isolate when the listener cancels before the '
+          'isolate has answered', () async {
+        final sub = client.request(req).listen((_) {});
+        // no event loop turn in between: the isolate has not even received
+        // the request yet
+        unawaited(sub.cancel());
+
+        await isolateCaughtUp();
+        expect(events, ['listen', 'cancel']);
+      });
+    });
+
+    group('failures on the isolate', () {
+      final req = GHumanWithArgsReq((b) => b..vars.id = '1');
+
+      test('create fails when initClient throws', () async {
+        await expectLater(
+          IsolateClient.create(_initThrows,
+              params: null, messageHandler: (_) {}),
+          throwsA(contains('init failed')),
+        );
+      });
+
+      test('a cache command that throws completes with the error', () async {
+        final client =
+            await IsolateClient.create(_initFailingClient, params: null);
+        addTearDown(() => client.dispose().catchError((_) {}));
+
+        await expectLater(
+            client.readQuery(req), throwsA(contains('cache failed')));
+        // the isolate keeps working
+        await expectLater(client.clearCache(), completes);
+      });
+
+      test('a request that throws emits the error and closes', () async {
+        final client =
+            await IsolateClient.create(_initFailingClient, params: null);
+        addTearDown(() => client.dispose().catchError((_) {}));
+
+        await expectLater(
+          client.request(req),
+          emitsInOrder([emitsError(contains('request failed')), emitsDone]),
+        );
+      });
+
+      test('dispose completes with the error when dispose throws', () async {
+        final client =
+            await IsolateClient.create(_initFailingClient, params: null);
+
+        await expectLater(
+            client.dispose(), throwsA(contains('dispose failed')));
+      });
+
+      test('a command that cannot be sent fails instead of throwing', () async {
+        final client = await IsolateClient.create(_initAutoResponderLinkClient,
+            params: null);
+        addTearDown(client.dispose);
+        final receivePort = ReceivePort();
+        addTearDown(receivePort.close);
+        // a ReceivePort cannot be sent to another isolate
+        final unsendable = {'port': receivePort};
+
+        await expectLater(
+            client.evict('Query', args: unsendable), throwsArgumentError);
+        await expectLater(
+          client.watchFragment(
+              GReviewFragmentReq((b) => b..idFields = unsendable)),
+          emitsInOrder([emitsError(isArgumentError), emitsDone]),
+        );
+      });
     });
   });
 }
@@ -439,6 +571,68 @@ Future<Client> _initAutoResponderLinkClientWithMessageHandler(
     Null params, SendPort? sendMessageToMessageHandler) async {
   sendMessageToMessageHandler!.send(42);
   return Client(link: AutoResponderLink());
+}
+
+Future<Client> _initReportingLinkClient(
+    Null params, SendPort? sendMessageToMessageHandler) async {
+  return Client(link: _ReportingLink(sendMessageToMessageHandler!));
+}
+
+/// Never answers. Tells the message handler when its stream is listened to
+/// and when it is cancelled.
+class _ReportingLink extends Link {
+  final SendPort events;
+
+  _ReportingLink(this.events);
+
+  @override
+  Stream<Response> request(Request req, [forward]) {
+    return StreamController<Response>(
+      onListen: () => events.send('listen'),
+      onCancel: () => events.send('cancel'),
+    ).stream;
+  }
+}
+
+Future<Client> _initThrows(
+    Null params, SendPort? sendMessageToMessageHandler) async {
+  // an open port would keep the isolate alive if it did not exit
+  ReceivePort();
+  throw StateError('init failed');
+}
+
+Future<TypedLinkWithCacheAndRequestController> _initFailingClient(
+    Null params, SendPort? sendMessageToMessageHandler) async {
+  return _FailingClient();
+}
+
+class _FailingClient extends TypedLinkWithCacheAndRequestController {
+  @override
+  final Cache cache = _FailingCache();
+
+  @override
+  final StreamController<OperationRequest> requestController =
+      StreamController.broadcast();
+
+  @override
+  Stream<OperationResponse<TData, TVars>> request<TData, TVars>(
+      OperationRequest<TData, TVars> request,
+      [NextTypedLink<TData, TVars>? forward]) {
+    throw StateError('request failed');
+  }
+
+  @override
+  Future<void> dispose() async {
+    throw StateError('dispose failed');
+  }
+}
+
+class _FailingCache extends Cache {
+  @override
+  TData? readQuery<TData, TVars>(OperationRequest<TData, TVars> request,
+      {bool optimistic = true}) {
+    throw StateError('cache failed');
+  }
 }
 
 Future<Client> _initAutoResponderForReviewsLinkClient(
