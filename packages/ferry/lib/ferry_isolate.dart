@@ -312,11 +312,12 @@ class IsolateClient extends TypedLink {
 
   @override
   Future<void> dispose() async {
-    final receivePort = ReceivePort();
-    commandSendPort.send(DisposeCommand(receivePort.sendPort));
-    await receivePort.first;
-    receivePort.close();
-    _messageHandlerReceivePort?.close();
+    try {
+      await _handleSingleResponseCommand<void>(
+          (sendPort) => DisposeCommand(sendPort));
+    } finally {
+      _messageHandlerReceivePort?.close();
+    }
     return super.dispose();
   }
 
@@ -355,10 +356,17 @@ class IsolateClient extends TypedLink {
 
   // helper function for commands that only ever receive one message
   // to reduce boilerplate.
+  // The future completes with an error if the command throws on the isolate.
   Future<T> _handleSingleResponseCommand<T>(
       IsolateCommand Function(SendPort sendPort) commandBuilder) {
     final receivePort = ReceivePort();
-    commandSendPort.send(commandBuilder(receivePort.sendPort));
+    try {
+      commandSendPort.send(commandBuilder(receivePort.sendPort));
+    } catch (error, stackTrace) {
+      // the command contains something that can't be sent to another isolate
+      receivePort.close();
+      return Future.error(error, stackTrace);
+    }
     return receivePort.first.then((value) {
       receivePort.close();
       if (value is RequestResponse && value.type == RequestResponseType.error) {
@@ -403,7 +411,7 @@ void _isolateClientEntryPoint<T>(_IsolateInit<T> init) async {
   mainToIsolateStream.listen((message) {
     assert(message is IsolateCommand,
         'internal error: expected IsolateCommand, got $message');
-    message as IsolateCommand;
-    message.handle(client, mainToIsolateStream);
+    handleIsolateCommand(
+        message as IsolateCommand, client, mainToIsolateStream);
   });
 }

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:isolate';
 import 'package:ferry/ferry.dart';
 import 'package:ferry/src/isolate/request_response_message.dart';
@@ -10,9 +11,45 @@ abstract interface class IsolateCommand {
 
   IsolateCommand(this.sendPort);
 
-  void handle(
+  FutureOr<void> handle(
       TypedLinkWithCacheAndRequestController link, ReceivePort receivePort);
 }
+
+/// Runs [command] on the isolate of the client.
+///
+/// A command that throws still answers on its [IsolateCommand.sendPort], with
+/// a [RequestResponse.error]. Without that answer, the future or stream that
+/// the `IsolateClient` returned for the command would never complete.
+@internal
+void handleIsolateCommand(
+  IsolateCommand command,
+  TypedLinkWithCacheAndRequestController link,
+  ReceivePort receivePort,
+) {
+  void sendError(Object error, StackTrace stackTrace) {
+    command.sendPort
+        .send(RequestResponse<Never>.error(error.toString(), stackTrace));
+  }
+
+  try {
+    final result = command.handle(link, receivePort);
+    if (result is Future<void>) {
+      unawaited(result.catchError(sendError));
+    }
+  } catch (error, stackTrace) {
+    sendError(error, stackTrace);
+    if (_answersWithStream(command)) {
+      // the command has not started its stream, so nothing else would close
+      // the stream of the IsolateClient
+      command.sendPort.send(RequestResponse<Never>.done());
+    }
+  }
+}
+
+bool _answersWithStream(IsolateCommand command) =>
+    command is RequestCommand ||
+    command is WatchFragmentCommand ||
+    command is WatchQueryCommand;
 
 @internal
 class DisposeCommand extends IsolateCommand {
@@ -25,8 +62,14 @@ class DisposeCommand extends IsolateCommand {
   Future<void> handle(TypedLinkWithCacheAndRequestController link,
       ReceivePort receivePort) async {
     receivePort.close();
-    await link.dispose();
-    sendPort.send(null);
+    try {
+      await link.dispose();
+      sendPort.send(null);
+    } catch (error, stackTrace) {
+      // the isolate goes away either way, so the caller must still get an
+      // answer
+      sendPort.send(RequestResponse<Never>.error(error.toString(), stackTrace));
+    }
     await Future.delayed(Duration.zero);
 
     if (killIsolate) {

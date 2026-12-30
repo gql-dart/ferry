@@ -116,6 +116,59 @@ void main() {
       verifyNoMoreInteractions(receivePort);
     });
 
+    test('a command whose future fails answers with an error', () async {
+      handleIsolateCommand(_AsyncFailingCommand(sendPort), link, receivePort);
+      verifyNoMoreInteractions(sendPort);
+
+      await pumpEventQueue();
+
+      verify(sendPort.send(argThat(_response(RequestResponseType.error)
+              .having((p) => p.exception, 'exception', contains('async failed'))
+              .having((p) => p.stackTrace, 'stackTrace', isNotNull))))
+          .called(1);
+      verifyNoMoreInteractions(sendPort);
+    });
+
+    test('a command that throws answers with an error', () {
+      final req = GHumanWithArgsReq((b) => b..vars.id = '1');
+      when(cache.readQuery(req)).thenThrow(StateError('cache failed'));
+
+      handleIsolateCommand(ReadQueryCommand(sendPort, req), link, receivePort);
+
+      verify(sendPort.send(argThat(_response(RequestResponseType.error)
+              .having((p) => p.exception, 'exception', contains('cache failed'))
+              .having((p) => p.stackTrace, 'stackTrace', isNotNull))))
+          .called(1);
+      verifyNoMoreInteractions(sendPort);
+    });
+
+    test('dispose command answers with an error if dispose throws', () async {
+      when(link.dispose()).thenThrow(StateError('dispose failed'));
+      final command = DisposeCommand(sendPort);
+      command.killIsolate = false;
+
+      await command.handle(link, receivePort);
+
+      verify(sendPort.send(argThat(_response(RequestResponseType.error).having(
+              (p) => p.exception, 'exception', contains('dispose failed')))))
+          .called(1);
+      verifyNoMoreInteractions(sendPort);
+    });
+
+    test('a stream command that throws answers with an error and done', () {
+      final req = GHumanWithArgsReq((b) => b..vars.id = '1');
+      when(link.request(req)).thenThrow(StateError('request failed'));
+
+      handleIsolateCommand(RequestCommand(sendPort, req), link, receivePort);
+
+      verifyInOrder([
+        sendPort.send(argThat(_response(RequestResponseType.error).having(
+            (p) => p.exception, 'exception', contains('request failed')))),
+        sendPort.send(argThat(_response(RequestResponseType.done))),
+      ]);
+      verifyNoMoreInteractions(sendPort);
+    });
+
     test('can handle writeQuery command', () {
       WriteQueryCommand(
               sendPort,
@@ -272,3 +325,20 @@ void main() {
     });
   });
 }
+
+class _AsyncFailingCommand implements IsolateCommand {
+  _AsyncFailingCommand(this.sendPort);
+
+  @override
+  SendPort sendPort;
+
+  @override
+  Future<void> handle(TypedLinkWithCacheAndRequestController link,
+      ReceivePort receivePort) async {
+    await null;
+    throw StateError('async failed');
+  }
+}
+
+TypeMatcher<RequestResponse> _response(RequestResponseType type) =>
+    isA<RequestResponse>().having((p) => p.type, 'type', type);
