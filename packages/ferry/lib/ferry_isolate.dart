@@ -272,7 +272,8 @@ class IsolateClient extends TypedLink {
       FragmentRequest<TData, TVars> request,
       {bool optimistic = true}) {
     return _handleStreamCommand<TData?>(
-      (port) => WatchFragmentCommand(port.sendPort, request),
+      (port) =>
+          WatchFragmentCommand(port.sendPort, request, optimistic: optimistic),
       (data, sink) => sink.add(data),
     );
   }
@@ -282,7 +283,8 @@ class IsolateClient extends TypedLink {
       OperationRequest<TData, TVars> request,
       {bool optimistic = true}) {
     return _handleStreamCommand<TData?>(
-      (port) => WatchQueryCommand(port.sendPort, request),
+      (port) =>
+          WatchQueryCommand(port.sendPort, request, optimistic: optimistic),
       (data, sink) => sink.add(data),
     );
   }

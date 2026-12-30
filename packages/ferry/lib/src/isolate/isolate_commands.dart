@@ -85,13 +85,17 @@ class RequestCommand<TData, TVars> extends IsolateCommand {
 @internal
 class WatchFragmentCommand<TData, TVars> extends IsolateCommand {
   final FragmentRequest<TData, TVars> request;
+  final bool optimistic;
 
-  WatchFragmentCommand(SendPort sendPort, this.request) : super(sendPort);
+  WatchFragmentCommand(SendPort sendPort, this.request,
+      {this.optimistic = true})
+      : super(sendPort);
 
   @override
   void handle(TypedLinkWithCacheAndRequestController client,
       ReceivePort globalReceivePort) {
-    final stream = client.cache.watchFragment<TData, TVars>(request);
+    final stream = client.cache
+        .watchFragment<TData, TVars>(request, optimistic: optimistic);
     _handleStreamRequest<TData?>(sendPort, stream);
   }
 }
@@ -99,13 +103,16 @@ class WatchFragmentCommand<TData, TVars> extends IsolateCommand {
 @internal
 class WatchQueryCommand<TData, TVars> extends IsolateCommand {
   final OperationRequest<TData, TVars> request;
+  final bool optimistic;
 
-  WatchQueryCommand(SendPort sendPort, this.request) : super(sendPort);
+  WatchQueryCommand(SendPort sendPort, this.request, {this.optimistic = true})
+      : super(sendPort);
 
   @override
   void handle(TypedLinkWithCacheAndRequestController client,
       ReceivePort globalReceivePort) {
-    final stream = client.cache.watchQuery<TData, TVars>(request);
+    final stream =
+        client.cache.watchQuery<TData, TVars>(request, optimistic: optimistic);
     _handleStreamRequest<TData?>(sendPort, stream);
   }
 }

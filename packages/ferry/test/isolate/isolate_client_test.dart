@@ -422,6 +422,29 @@ void main() {
 
       await client.dispose();
     });
+
+    test('watchQuery and watchFragment respect optimistic', () async {
+      final client = await IsolateClient.create(_initAutoResponderLinkClient,
+          params: null);
+      addTearDown(client.dispose);
+      final req = GReviewsReq();
+      final fragmentReq = GReviewFragmentReq((b) => b..idFields = {'id': '1'});
+      final data = GReviewsData((b) => b
+        ..reviews.addAll([
+          GReviewsData_reviews((b) => b
+            ..id = '1'
+            ..stars = 5
+            ..commentary = 'commentary'),
+        ]));
+
+      await client.writeQuery(req, data, optimisticRequest: req);
+
+      expect(await client.watchQuery(req).first, data);
+      expect(await client.watchQuery(req, optimistic: false).first, isNull);
+      expect(await client.watchFragment(fragmentReq).first, isNotNull);
+      expect(await client.watchFragment(fragmentReq, optimistic: false).first,
+          isNull);
+    });
   });
 }
 
