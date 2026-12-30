@@ -146,6 +146,20 @@ void main() {
         );
       });
 
+      test(
+          'a request whose stream cannot be listened to emits the error and '
+          'closes', () async {
+        final client = await IsolateClient.create(_initAlreadyListenedClient,
+            params: null);
+        addTearDown(client.dispose);
+
+        await expectLater(
+          client.request(req),
+          emitsInOrder(
+              [emitsError(contains('already been listened')), emitsDone]),
+        );
+      });
+
       test('dispose completes with the error when dispose throws', () async {
         final client =
             await IsolateClient.create(_initFailingClient, params: null);
@@ -165,6 +179,11 @@ void main() {
 
         await expectLater(
             client.evict('Query', args: unsendable), throwsArgumentError);
+        await expectLater(
+          client.watchFragment(
+              GReviewFragmentReq((b) => b..idFields = unsendable)),
+          emitsInOrder([emitsError(isArgumentError), emitsDone]),
+        );
       });
     });
 
@@ -200,7 +219,8 @@ void main() {
       await Future.delayed(Duration.zero);
     });
 
-    group('stream cancellation', () {
+    group('stream lifecycle', () {
+      late List<Object?> received;
       late StreamQueue<Object?> events;
       late IsolateClient client;
       final req = GHumanWithArgsReq((b) => b
@@ -208,15 +228,35 @@ void main() {
         ..fetchPolicy = FetchPolicy.NetworkOnly);
 
       setUp(() async {
+        received = [];
         final controller = StreamController<Object?>();
         events = StreamQueue(controller.stream);
         client = await IsolateClient.create(_initReportingLinkClient,
-            params: null, messageHandler: controller.add);
+            params: null, messageHandler: (message) {
+          received.add(message);
+          controller.add(message);
+        });
         addTearDown(client.dispose);
         addTearDown(() async {
           await events.cancel();
           await controller.close();
         });
+      });
+
+      test('does nothing on the isolate until the stream is listened to',
+          () async {
+        final stream = client.request(req);
+        // Commands are handled in order, so once this one is answered the
+        // isolate has handled everything that was sent before it.
+        await client.readQuery(req);
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        expect(received, isEmpty);
+
+        final sub = stream.listen((_) {});
+        expect(await events.next, 'listen');
+
+        await sub.cancel();
+        expect(await events.next, 'cancel');
       });
 
       test(
@@ -472,6 +512,16 @@ void main() {
 
       final stream = client.watchFragment(fragmentReq);
 
+      expect(
+          stream,
+          emitsInOrder([
+            null,
+            GReviewFragmentData((b) => b
+              ..stars = 5
+              ..commentary = 'commentary2'),
+            emitsDone
+          ]));
+
       await client.writeQuery(
           GReviewsReq(),
           GReviewsData((b) => b
@@ -485,16 +535,6 @@ void main() {
                 ..stars = 5
                 ..commentary = 'commentary2'),
             ])));
-
-      expect(
-          stream,
-          emitsInOrder([
-            null,
-            GReviewFragmentData((b) => b
-              ..stars = 5
-              ..commentary = 'commentary2'),
-            emitsDone
-          ]));
 
       await client.dispose();
     });
@@ -518,9 +558,9 @@ void main() {
             ..commentary = 'commentary2'),
         ]));
 
-      await client.writeQuery(req, data);
-
       expect(stream, emitsInOrder([null, data, emitsDone]));
+
+      await client.writeQuery(req, data);
 
       await client.dispose();
     });
@@ -540,11 +580,11 @@ void main() {
             ..commentary = 'commentary'),
         ]));
 
+      expect(stream, emitsInOrder([null, data, null, emitsDone]));
+
       await client.writeQuery(req, data, optimisticRequest: req);
 
       await client.clearOptimisticPatches();
-
-      expect(stream, emitsInOrder([null, data, null, emitsDone]));
 
       await client.dispose();
     });
@@ -600,6 +640,31 @@ Future<Client> _initNeverCompletesAfterUncaughtError(
 Future<Client> _initErrorResponderClient(
     Null params, SendPort? sendMessageToMessageHandler) async {
   return Client(link: AutoResponderLinkExceptionLink());
+}
+
+Future<TypedLinkWithCacheAndRequestController> _initAlreadyListenedClient(
+    Null params, SendPort? sendMessageToMessageHandler) async {
+  return _AlreadyListenedClient();
+}
+
+/// Returns a single-subscription stream that already has a listener, so
+/// listening to it throws.
+class _AlreadyListenedClient extends TypedLinkWithCacheAndRequestController {
+  @override
+  final Cache cache = Cache();
+
+  @override
+  final StreamController<OperationRequest> requestController =
+      StreamController.broadcast();
+
+  @override
+  Stream<OperationResponse<TData, TVars>> request<TData, TVars>(
+      OperationRequest<TData, TVars> request,
+      [NextTypedLink<TData, TVars>? forward]) {
+    final controller = StreamController<OperationResponse<TData, TVars>>();
+    controller.stream.listen((_) {});
+    return controller.stream;
+  }
 }
 
 Future<TypedLinkWithCacheAndRequestController> _initFailingClient(

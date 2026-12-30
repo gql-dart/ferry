@@ -181,14 +181,16 @@ class IsolateClient extends TypedLink {
             )));
   }
 
+  /// Runs a command that answers with a stream of events.
+  ///
+  /// Like the streams of [Client], the returned stream does nothing until it
+  /// is listened to: only then is the command sent to the isolate. A stream
+  /// that is never listened to costs nothing on either side.
   Stream<T> _handleStreamCommand<T>(
       IsolateCommand Function(ReceivePort) streamCommandFunc,
       void Function(T?, Sink<T>) onData) {
-    final receivePort = ReceivePort();
-
-    commandSendPort.send(streamCommandFunc(receivePort));
-
     late final StreamController<T> controller;
+    late final ReceivePort receivePort;
     late final StreamSubscription<Object?> subscription;
     // true once the isolate has no stream (left) to cancel
     var finished = false;
@@ -201,6 +203,7 @@ class IsolateClient extends TypedLink {
 
     controller = StreamController<T>(
       onListen: () {
+        receivePort = ReceivePort();
         subscription = receivePort.listen((message) {
           final response = message as RequestResponse<T>;
           switch (response.type) {
@@ -215,6 +218,14 @@ class IsolateClient extends TypedLink {
               break;
           }
         });
+        try {
+          commandSendPort.send(streamCommandFunc(receivePort));
+        } catch (error, stackTrace) {
+          // the command contains something that can't be sent to another
+          // isolate
+          controller.addError(error, stackTrace);
+          finish();
+        }
       },
       onPause: () => subscription.pause(),
       onResume: () => subscription.resume(),

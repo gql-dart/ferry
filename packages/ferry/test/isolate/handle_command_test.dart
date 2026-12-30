@@ -171,6 +171,28 @@ void main() {
       verifyNoMoreInteractions(sendPort);
     });
 
+    test(
+        'a stream command whose stream cannot be listened to answers with an '
+        'error and done', () {
+      final req = GHumanWithArgsReq((b) => b..vars.id = '1');
+      final responses = StreamController<
+          OperationResponse<GHumanWithArgsData, GHumanWithArgsVars>>();
+      // a single-subscription stream that already has a listener
+      responses.stream.listen((_) {});
+      when(link.request(req)).thenAnswer((_) => responses.stream);
+
+      handleIsolateCommand(RequestCommand(sendPort, req), link, receivePort);
+
+      verifyInOrder([
+        sendPort.send(argThat(_response(RequestResponseType.error).having(
+            (p) => p.exception,
+            'exception',
+            contains('already been listened')))),
+        sendPort.send(argThat(_response(RequestResponseType.done))),
+      ]);
+      verifyNoMoreInteractions(sendPort);
+    });
+
     test('can handle writeQuery command', () {
       WriteQueryCommand(
               sendPort,
