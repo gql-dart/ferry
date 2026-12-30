@@ -257,6 +257,14 @@ void main() {
       ]);
     });
 
+    test('watchQuery command passes on optimistic', () {
+      final req = GHumanWithArgsReq((b) => b..vars.id = '1');
+      WatchQueryCommand(sendPort, req, optimistic: false)
+          .handle(link, receivePort);
+
+      verify(cache.watchQuery(req, optimistic: false));
+    });
+
     test('can handle watchFragment command', () {
       final fragment = GReviewFragmentReq((b) => b..idFields = {'id': '2'});
       WatchFragmentCommand(sendPort, fragment).handle(link, receivePort);
@@ -269,6 +277,14 @@ void main() {
                 (p) => p.type, 'type is initial', RequestResponseType.initial)
             .having((p) => p.sendPort, 'has sendport', isNotNull))),
       ]);
+    });
+
+    test('watchFragment command passes on optimistic', () {
+      final fragment = GReviewFragmentReq((b) => b..idFields = {'id': '2'});
+      WatchFragmentCommand(sendPort, fragment, optimistic: false)
+          .handle(link, receivePort);
+
+      verify(cache.watchFragment(fragment, optimistic: false));
     });
   });
 }
