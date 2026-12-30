@@ -41,7 +41,9 @@ class IsolateClient extends TypedLink {
   /// The [onError], [onExit] and [errorsAreFatal] parameters are forwarded to the [Isolate.spawn] method.
   ///
   /// If [initClient] throws, the returned future completes with the
-  /// `toString()` of that error and the isolate exits.
+  /// `toString()` of that error and the isolate exits. If the isolate exits
+  /// before the client is created, the returned future completes with a
+  /// [StateError].
   static Future<IsolateClient> create<InitParams>(
     InitClient<InitParams> initClient, {
     required InitParams params,
@@ -65,7 +67,9 @@ class IsolateClient extends TypedLink {
     }
 
     try {
-      await Isolate.spawn<_IsolateInit<InitParams>>(
+      // The isolate starts paused, so that it cannot exit before the exit
+      // listener is added.
+      final isolate = await Isolate.spawn<_IsolateInit<InitParams>>(
         _isolateClientEntryPoint,
         _IsolateInit<InitParams>(
           initClient,
@@ -73,20 +77,30 @@ class IsolateClient extends TypedLink {
           client._messageHandlerReceivePort?.sendPort,
           params,
         ),
+        paused: true,
         errorsAreFatal: errorsAreFatal,
         onError: onError,
         onExit: onExit,
       );
+      // An isolate that exits sends null. Without this, the first message
+      // would never arrive if the isolate exits while it creates the client,
+      // for example after an uncaught error with errorsAreFatal.
+      isolate.addOnExitListener(mainReceivePort.sendPort);
+      isolate.resume(isolate.pauseCapability!);
 
-      // the first message is the SendPort for the commands, or the error
-      // that initClient threw
+      // the first message is the SendPort for the commands, the error that
+      // initClient threw, or null
       final Object? firstMessage = await mainReceivePort.first;
+      isolate.removeOnExitListener(mainReceivePort.sendPort);
       if (firstMessage is RequestResponse) {
         assert(firstMessage.type == RequestResponseType.error);
         Error.throwWithStackTrace(
           firstMessage.exception!,
           firstMessage.stackTrace ?? StackTrace.current,
         );
+      }
+      if (firstMessage == null) {
+        throw StateError('The isolate exited before the client was created.');
       }
       assert(firstMessage is SendPort,
           'internal error: the first message sent must be the SendPort');
@@ -216,12 +230,13 @@ class IsolateClient extends TypedLink {
       onPause: () => subscription.pause(),
       onResume: () => subscription.resume(),
       onCancel: () {
-        if (finished) return;
+        if (finished) return null;
         // The command port delivers in order, so the isolate handles this
         // after the command that started the stream, however early the
         // listener cancels.
         commandSendPort.send(CancelStreamCommand(receivePort.sendPort));
         receivePort.close();
+        return subscription.cancel();
       },
     );
 

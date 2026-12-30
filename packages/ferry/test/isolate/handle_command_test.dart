@@ -262,6 +262,41 @@ void main() {
       verifyNoMoreInteractions(sendPort);
     });
 
+    test(
+        'request command answers with an error if the stream cannot be '
+        'listened to', () {
+      final req = GHumanWithArgsReq((b) => b..vars.id = '1');
+      final responses = StreamController<
+          OperationResponse<GHumanWithArgsData, GHumanWithArgsVars>>();
+      // a single-subscription stream that already has a listener
+      responses.stream.listen((_) {});
+      when(link.request(req)).thenAnswer((_) => responses.stream);
+
+      RequestCommand(sendPort, req).handle(link, receivePort);
+
+      verifyInOrder([
+        sendPort.send(argThat(_response(RequestResponseType.error).having(
+            (p) => p.exception,
+            'exception',
+            contains('already been listened')))),
+        sendPort.send(argThat(_response(RequestResponseType.done))),
+      ]);
+      verifyNoMoreInteractions(sendPort);
+    });
+
+    test('a command whose future fails answers with an error', () async {
+      handleIsolateCommand(_AsyncFailingCommand(sendPort), link, receivePort);
+      verifyNoMoreInteractions(sendPort);
+
+      await pumpEventQueue();
+
+      verify(sendPort.send(argThat(_response(RequestResponseType.error)
+              .having((p) => p.exception, 'exception', contains('async failed'))
+              .having((p) => p.stackTrace, 'stackTrace', isNotNull))))
+          .called(1);
+      verifyNoMoreInteractions(sendPort);
+    });
+
     test('a command that throws answers with an error', () {
       final req = GHumanWithArgsReq((b) => b..vars.id = '1');
       when(cache.readQuery(req)).thenThrow(StateError('cache failed'));
@@ -351,6 +386,20 @@ void main() {
       verify(cache.watchFragment(fragment, optimistic: false));
     });
   });
+}
+
+class _AsyncFailingCommand implements IsolateCommand {
+  _AsyncFailingCommand(this.sendPort);
+
+  @override
+  SendPort sendPort;
+
+  @override
+  Future<void> handle(TypedLinkWithCacheAndRequestController link,
+      ReceivePort receivePort) async {
+    await null;
+    throw StateError('async failed');
+  }
 }
 
 TypeMatcher<RequestResponse> _response(RequestResponseType type) =>

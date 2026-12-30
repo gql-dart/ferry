@@ -74,32 +74,33 @@ final _activeStreams = <SendPort, StreamSubscription<void>>{};
 
 void _handleStreamRequest<T>(
     SendPort sendPort, Stream<T> Function() createStream) {
-  final Stream<T> stream;
+  var isDone = false;
+  final StreamSubscription<T> subscription;
   try {
-    stream = createStream();
+    subscription = createStream().listen((event) {
+      try {
+        sendPort.send(RequestResponse<T>.data(event));
+      } catch (e, s) {
+        /// this should only happen when the event is not serializable for some reason
+        /// without this save guard, the client would never get an error
+        sendPort.send(RequestResponse<T>.error(
+            'error when trying so send event. error: $e source: ${_describeEvent(event)}: $e',
+            s));
+      }
+    }, onError: (Object? error, StackTrace stack) {
+      sendPort.send(RequestResponse<T>.error(error.toString(), stack));
+    }, onDone: () {
+      isDone = true;
+      _activeStreams.remove(sendPort);
+      sendPort.send(RequestResponse<T>.done());
+    });
   } catch (error, stackTrace) {
+    // creating the stream failed, or listening to it, for example because
+    // it already has a listener
     sendPort.send(RequestResponse<T>.error(error.toString(), stackTrace));
     sendPort.send(RequestResponse<T>.done());
     return;
   }
-  var isDone = false;
-  final subscription = stream.listen((event) {
-    try {
-      sendPort.send(RequestResponse<T>.data(event));
-    } catch (e, s) {
-      /// this should only happen when the event is not serializable for some reason
-      /// without this save guard, the client would never get an error
-      sendPort.send(RequestResponse<T>.error(
-          'error when trying so send event. error: $e source: ${_describeEvent(event)}: $e',
-          s));
-    }
-  }, onError: (Object? error, StackTrace stack) {
-    sendPort.send(RequestResponse<T>.error(error.toString(), stack));
-  }, onDone: () {
-    isDone = true;
-    _activeStreams.remove(sendPort);
-    sendPort.send(RequestResponse<T>.done());
-  });
   if (!isDone) {
     _activeStreams[sendPort] = subscription;
   }

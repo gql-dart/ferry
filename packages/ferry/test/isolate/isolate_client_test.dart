@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:isolate';
 
+import 'package:async/async.dart';
 import 'package:ferry/ferry.dart';
 import 'package:ferry/ferry_isolate.dart';
 import 'package:ferry_test_graphql2/fragments/__generated__/review_fragment.data.gql.dart';
@@ -447,39 +448,43 @@ void main() {
     });
 
     group('stream lifecycle', () {
-      late List<Object?> events;
+      late List<Object?> received;
+      late StreamQueue<Object?> events;
       late IsolateClient client;
       final req = GHumanWithArgsReq((b) => b
         ..vars.id = '1'
         ..fetchPolicy = FetchPolicy.NetworkOnly);
 
       setUp(() async {
-        events = [];
+        received = [];
+        final controller = StreamController<Object?>();
+        events = StreamQueue(controller.stream);
         client = await IsolateClient.create(_initReportingLinkClient,
-            params: null, messageHandler: events.add);
+            params: null, messageHandler: (message) {
+          received.add(message);
+          controller.add(message);
+        });
         addTearDown(client.dispose);
+        addTearDown(() async {
+          await events.cancel();
+          await controller.close();
+        });
       });
-
-      // Commands are handled in order, so once this one is answered the
-      // isolate has handled everything that was sent before it.
-      Future<void> isolateCaughtUp() async {
-        await client.readQuery(req);
-        await Future<void>.delayed(const Duration(milliseconds: 20));
-      }
 
       test('does nothing on the isolate until the stream is listened to',
           () async {
         final stream = client.request(req);
-        await isolateCaughtUp();
-        expect(events, isEmpty);
+        // Commands are handled in order, so once this one is answered the
+        // isolate has handled everything that was sent before it.
+        await client.readQuery(req);
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        expect(received, isEmpty);
 
         final sub = stream.listen((_) {});
-        await isolateCaughtUp();
-        expect(events, ['listen']);
+        expect(await events.next, 'listen');
 
         await sub.cancel();
-        await isolateCaughtUp();
-        expect(events, ['listen', 'cancel']);
+        expect(await events.next, 'cancel');
       });
 
       test(
@@ -490,8 +495,19 @@ void main() {
         // the request yet
         unawaited(sub.cancel());
 
-        await isolateCaughtUp();
-        expect(events, ['listen', 'cancel']);
+        expect(await events.next, 'listen');
+        expect(await events.next, 'cancel');
+      });
+
+      test('cancels on the isolate when the listener cancels while paused',
+          () async {
+        final sub = client.request(req).listen((_) {});
+        expect(await events.next, 'listen');
+
+        sub.pause();
+        await sub.cancel();
+
+        expect(await events.next, 'cancel');
       });
     });
 
@@ -499,11 +515,38 @@ void main() {
       final req = GHumanWithArgsReq((b) => b..vars.id = '1');
 
       test('create fails when initClient throws', () async {
+        final onExit = ReceivePort();
+        addTearDown(onExit.close);
+
         await expectLater(
           IsolateClient.create(_initThrows,
-              params: null, messageHandler: (_) {}),
+              params: null, messageHandler: (_) {}, onExit: onExit.sendPort),
           throwsA(contains('init failed')),
         );
+        // initClient left a port open, which would keep the isolate alive
+        await onExit.first;
+      });
+
+      test('create fails when the isolate exits while it creates the client',
+          () async {
+        await expectLater(
+          IsolateClient.create(_initExits, params: null),
+          throwsStateError,
+        );
+      });
+
+      test(
+          'create fails when an uncaught error ends the isolate while it '
+          'creates the client', () async {
+        final onError = ReceivePort();
+        addTearDown(onError.close);
+
+        await expectLater(
+          IsolateClient.create(_initNeverCompletesAfterUncaughtError,
+              params: null, onError: onError.sendPort),
+          throwsStateError,
+        );
+        expect(await onError.first, contains(contains('uncaught in init')));
       });
 
       test('a cache command that throws completes with the error', () async {
@@ -525,6 +568,20 @@ void main() {
         await expectLater(
           client.request(req),
           emitsInOrder([emitsError(contains('request failed')), emitsDone]),
+        );
+      });
+
+      test(
+          'a request whose stream cannot be listened to emits the error and '
+          'closes', () async {
+        final client = await IsolateClient.create(_initAlreadyListenedClient,
+            params: null);
+        addTearDown(client.dispose);
+
+        await expectLater(
+          client.request(req),
+          emitsInOrder(
+              [emitsError(contains('already been listened')), emitsDone]),
         );
       });
 
@@ -599,6 +656,42 @@ Future<Client> _initThrows(
   // an open port would keep the isolate alive if it did not exit
   ReceivePort();
   throw StateError('init failed');
+}
+
+Future<Client> _initExits(
+    Null params, SendPort? sendMessageToMessageHandler) async {
+  Isolate.exit();
+}
+
+Future<Client> _initNeverCompletesAfterUncaughtError(
+    Null params, SendPort? sendMessageToMessageHandler) {
+  Timer.run(() => throw StateError('uncaught in init'));
+  return Completer<Client>().future;
+}
+
+Future<TypedLinkWithCacheAndRequestController> _initAlreadyListenedClient(
+    Null params, SendPort? sendMessageToMessageHandler) async {
+  return _AlreadyListenedClient();
+}
+
+/// Returns a single-subscription stream that already has a listener, so
+/// listening to it throws.
+class _AlreadyListenedClient extends TypedLinkWithCacheAndRequestController {
+  @override
+  final Cache cache = Cache();
+
+  @override
+  final StreamController<OperationRequest> requestController =
+      StreamController.broadcast();
+
+  @override
+  Stream<OperationResponse<TData, TVars>> request<TData, TVars>(
+      OperationRequest<TData, TVars> request,
+      [NextTypedLink<TData, TVars>? forward]) {
+    final controller = StreamController<OperationResponse<TData, TVars>>();
+    controller.stream.listen((_) {});
+    return controller.stream;
+  }
 }
 
 Future<TypedLinkWithCacheAndRequestController> _initFailingClient(
