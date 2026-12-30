@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:isolate';
 
 import 'package:ferry/ferry.dart';
@@ -7,6 +8,7 @@ import 'package:ferry_test_graphql2/fragments/__generated__/review_fragment.data
 import 'package:ferry_test_graphql2/fragments/__generated__/review_fragment.req.gql.dart';
 import 'package:ferry_test_graphql2/queries/__generated__/human_with_args.data.gql.dart';
 import 'package:ferry_test_graphql2/queries/__generated__/human_with_args.req.gql.dart';
+import 'package:ferry_test_graphql2/queries/__generated__/human_with_args.var.gql.dart';
 import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
 import 'package:test/test.dart';
@@ -199,21 +201,53 @@ void main() {
       },
     );
 
-    test('can handle request command', () {
-      RequestCommand(sendPort, GHumanWithArgsReq((b) => b..vars.id = '1'))
-          .handle(link, receivePort);
+    test('can handle request command', () async {
+      final req = GHumanWithArgsReq((b) => b..vars.id = '1');
+      final responses = StreamController<
+          OperationResponse<GHumanWithArgsData, GHumanWithArgsVars>>();
+      when(link.request(req)).thenAnswer((_) => responses.stream);
+
+      RequestCommand(sendPort, req).handle(link, receivePort);
+
+      verify(link.request(req));
+      expect(responses.hasListener, isTrue);
+      // nothing is sent before the stream has an event
+      verifyNoMoreInteractions(sendPort);
+
+      responses.add(OperationResponse(operationRequest: req));
+      await responses.close();
 
       verifyInOrder([
-        link.request(GHumanWithArgsReq((b) => b..vars.id = '1')),
         sendPort.send(argThat(isA<RequestResponse>()
-            .having(
-                (p) => p.type, 'type is initial', RequestResponseType.initial)
-            .having((p) => p.sendPort, 'has sendport', isNotNull))),
+            .having((p) => p.type, 'type', RequestResponseType.data))),
+        sendPort.send(argThat(isA<RequestResponse>()
+            .having((p) => p.type, 'type', RequestResponseType.done))),
       ]);
       verifyNoMoreInteractions(cache);
       verifyNoMoreInteractions(link);
       verifyNoMoreInteractions(sendPort);
       verifyNoMoreInteractions(receivePort);
+    });
+
+    test('cancel stream command cancels the stream of a request command',
+        () async {
+      final req = GHumanWithArgsReq((b) => b..vars.id = '1');
+      var cancelled = false;
+      final responses = StreamController<
+              OperationResponse<GHumanWithArgsData, GHumanWithArgsVars>>(
+          onCancel: () => cancelled = true);
+      when(link.request(req)).thenAnswer((_) => responses.stream);
+
+      // the cancel command directly follows the request command: the isolate
+      // has not sent anything yet
+      RequestCommand(sendPort, req).handle(link, receivePort);
+      CancelStreamCommand(sendPort).handle(link, receivePort);
+
+      expect(cancelled, isTrue);
+      verifyNoMoreInteractions(sendPort);
+
+      // a second cancel, or one for a stream that is already done, is ignored
+      CancelStreamCommand(sendPort).handle(link, receivePort);
     });
 
     test('can handle remove optimistic patch command', () {
@@ -250,10 +284,6 @@ void main() {
       verifyInOrder([
         link.cache,
         cache.watchQuery(req),
-        sendPort.send(argThat(isA<RequestResponse>()
-            .having(
-                (p) => p.type, 'type is initial', RequestResponseType.initial)
-            .having((p) => p.sendPort, 'has sendport', isNotNull))),
       ]);
     });
 
@@ -264,10 +294,6 @@ void main() {
       verifyInOrder([
         link.cache,
         cache.watchFragment(fragment),
-        sendPort.send(argThat(isA<RequestResponse>()
-            .having(
-                (p) => p.type, 'type is initial', RequestResponseType.initial)
-            .having((p) => p.sendPort, 'has sendport', isNotNull))),
       ]);
     });
   });

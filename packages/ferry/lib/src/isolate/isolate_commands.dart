@@ -1,8 +1,8 @@
+import 'dart:async';
 import 'dart:isolate';
 import 'package:ferry/ferry.dart';
 import 'package:ferry/src/isolate/request_response_message.dart';
 import 'package:meta/meta.dart';
-import 'package:rxdart/transformers.dart';
 
 @internal
 abstract interface class IsolateCommand {
@@ -35,14 +35,14 @@ class DisposeCommand extends IsolateCommand {
   }
 }
 
+/// The streams that currently run on this isolate, by the [SendPort] their
+/// events are sent to. A [CancelStreamCommand] with the same port cancels
+/// the stream.
+final _activeStreams = <SendPort, StreamSubscription<void>>{};
+
 void _handleStreamRequest<T>(SendPort sendPort, Stream<T> stream) {
-  final cancelEventPort = ReceivePort();
-  sendPort
-      .send(RequestResponse<T>.initialCancelSendPort(cancelEventPort.sendPort));
-  final sub = stream.doOnDone(() {
-    cancelEventPort.close();
-    sendPort.send(RequestResponse<T>.done());
-  }).listen((event) {
+  var isDone = false;
+  final subscription = stream.listen((event) {
     try {
       sendPort.send(RequestResponse<T>.data(event));
     } catch (e, s) {
@@ -54,11 +54,30 @@ void _handleStreamRequest<T>(SendPort sendPort, Stream<T> stream) {
     }
   }, onError: (Object? error, StackTrace stack) {
     sendPort.send(RequestResponse<T>.error(error.toString(), stack));
+  }, onDone: () {
+    isDone = true;
+    _activeStreams.remove(sendPort);
+    sendPort.send(RequestResponse<T>.done());
   });
-  cancelEventPort.listen((_) {
-    sub.cancel();
-    cancelEventPort.close();
-  });
+  if (!isDone) {
+    _activeStreams[sendPort] = subscription;
+  }
+}
+
+/// Cancels the stream that a [RequestCommand], [WatchQueryCommand] or
+/// [WatchFragmentCommand] with the same [sendPort] started.
+///
+/// Commands arrive in the order they were sent, so this works however soon
+/// after the stream command it is sent. It has no answer.
+@internal
+class CancelStreamCommand extends IsolateCommand {
+  CancelStreamCommand(SendPort sendPort) : super(sendPort);
+
+  @override
+  void handle(
+      TypedLinkWithCacheAndRequestController link, ReceivePort receivePort) {
+    _activeStreams.remove(sendPort)?.cancel();
+  }
 }
 
 String _describeEvent(Object? event) {

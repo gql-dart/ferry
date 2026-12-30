@@ -5,7 +5,6 @@ import 'package:ferry/ferry.dart';
 import 'package:ferry/src/isolate/isolate_commands.dart';
 import 'package:ferry/src/isolate/request_response_message.dart';
 import 'package:meta/meta.dart';
-import 'package:rxdart/rxdart.dart';
 
 /// a top-level or static function,
 /// which asynchronously creates a ferry client, given a some params.
@@ -166,40 +165,48 @@ class IsolateClient extends TypedLink {
 
     commandSendPort.send(streamCommandFunc(receivePort));
 
-    SendPort? cancelPort;
+    late final StreamController<T> controller;
+    late final StreamSubscription<Object?> subscription;
+    // true once the isolate has no stream (left) to cancel
+    var finished = false;
 
-    return receivePort.doOnCancel(
-      () async {
-        cancelPort?.send(null);
-        receivePort.close();
-      },
-    ).transform(
-      StreamTransformer.fromHandlers(
-        handleData: (o, sink) {
-          switch ((o as RequestResponse<T>).type) {
-            case RequestResponseType.initial:
-              assert(cancelPort == null);
-              cancelPort = o.sendPort;
-              break;
+    void finish() {
+      finished = true;
+      receivePort.close();
+      controller.close();
+    }
+
+    controller = StreamController<T>(
+      onListen: () {
+        subscription = receivePort.listen((message) {
+          final response = message as RequestResponse<T>;
+          switch (response.type) {
             case RequestResponseType.error:
-              sink.addError(o.exception!, o.stackTrace);
+              controller.addError(response.exception!, response.stackTrace);
               break;
             case RequestResponseType.data:
-              final response = o.data;
-              onData(response, sink);
+              onData(response.data, controller);
               break;
             case RequestResponseType.done:
-              sink.close();
+              finish();
               break;
           }
-        },
-        handleError: (err, stack, sink) => sink.addError(err, stack),
-        handleDone: (sink) {
-          receivePort.close();
-          sink.close();
-        },
-      ),
+        });
+      },
+      onPause: () => subscription.pause(),
+      onResume: () => subscription.resume(),
+      onCancel: () {
+        if (finished) return null;
+        // The command port delivers in order, so the isolate handles this
+        // after the command that started the stream, however early the
+        // listener cancels.
+        commandSendPort.send(CancelStreamCommand(receivePort.sendPort));
+        receivePort.close();
+        return subscription.cancel();
+      },
     );
+
+    return controller.stream;
   }
 
   void _debugAssertUpdateResultTransferrable<TData, TVars>(
