@@ -11,8 +11,8 @@ dependencies:
   flutter:
     sdk: flutter
   cupertino_icons: ^1.0.8
-  ferry: ^0.16.2-dev.4
-  ferry_flutter: ^0.9.1-dev.5
+  ferry: ^0.17.0
+  ferry_flutter: ^0.10.0
   gql: ^1.0.0
   gql_exec: ^1.0.0
   gql_http_link: ">=0.4.0 <2.0.0"

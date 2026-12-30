@@ -1,3 +1,14 @@
+## 0.17.0
+
+> Note: This release has breaking changes.
+
+ - Graduate package to a stable release. See pre-releases prior to this version for changelog entries.
+ - **FIX**(ferry): IsolateClient commands that throw on the isolate complete with the error; they never completed before (#693).
+ - **FIX**(ferry): IsolateClient cancels the request on the isolate when the listener cancels before the first response (#694).
+ - **FIX**(ferry): IsolateClient.create throws when initClient throws or the isolate exits; it never completed before (#692).
+ - **FIX**(ferry): IsolateClient.watchQuery and watchFragment respect the optimistic parameter (#691).
+ - **BREAKING** **FIX**(ferry): IsolateClient streams start when listened to, as in Client. A request whose stream is never listened to no longer runs (#690).
+
 ## 0.16.2-dev.4
 
 > Note: This release has breaking changes.

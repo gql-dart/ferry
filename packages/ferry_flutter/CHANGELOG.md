@@ -1,3 +1,8 @@
+## 0.10.0
+
+ - Graduate package to a stable release. See pre-releases prior to this version for changelog entries.
+ - Requires `ferry` ^0.17.0 and `ferry_exec` ^0.8.0. Both have breaking changes, see their changelogs.
+
 ## 0.9.1-dev.5
 
  - **FIX**(generators): support analyzer 14 and build 5 (#681).

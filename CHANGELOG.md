@@ -3,6 +3,57 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## 2026-12-30
+
+### Changes
+
+---
+
+Packages with breaking changes:
+
+ - [`ferry` - `v0.17.0`](#ferry---v0170)
+
+Packages with other changes:
+
+ - [`ferry_cache` - `v0.10.2`](#ferry_cache---v0102)
+ - [`ferry_exec` - `v0.8.0`](#ferry_exec---v080)
+ - [`ferry_flutter` - `v0.10.0`](#ferry_flutter---v0100)
+ - [`ferry_generator` - `v0.14.0`](#ferry_generator---v0140)
+ - [`ferry_test_graphql2` - `v0.4.1`](#ferry_test_graphql2---v041)
+
+---
+
+#### `ferry` - `v0.17.0`
+
+ - Graduate package to a stable release. See pre-releases prior to this version for changelog entries.
+ - **FIX**(ferry): IsolateClient commands that throw on the isolate complete with the error; they never completed before (#693).
+ - **FIX**(ferry): IsolateClient cancels the request on the isolate when the listener cancels before the first response (#694).
+ - **FIX**(ferry): IsolateClient.create throws when initClient throws or the isolate exits; it never completed before (#692).
+ - **FIX**(ferry): IsolateClient.watchQuery and watchFragment respect the optimistic parameter (#691).
+ - **BREAKING** **FIX**(ferry): IsolateClient streams start when listened to, as in Client. A request whose stream is never listened to no longer runs (#690).
+
+#### `ferry_cache` - `v0.10.2`
+
+ - Graduate package to a stable release. See pre-releases prior to this version for changelog entries.
+
+#### `ferry_exec` - `v0.8.0`
+
+ - Graduate package to a stable release. See pre-releases prior to this version for changelog entries.
+
+#### `ferry_flutter` - `v0.10.0`
+
+ - Graduate package to a stable release. See pre-releases prior to this version for changelog entries.
+ - Requires `ferry` ^0.17.0 and `ferry_exec` ^0.8.0. Both have breaking changes, see their changelogs.
+
+#### `ferry_generator` - `v0.14.0`
+
+ - Graduate package to a stable release. See pre-releases prior to this version for changelog entries.
+
+#### `ferry_test_graphql2` - `v0.4.1`
+
+ - Graduate package to a stable release. See pre-releases prior to this version for changelog entries.
+
+
 ## 2026-12-27
 
 ### Changes
